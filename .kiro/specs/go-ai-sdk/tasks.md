@@ -81,7 +81,7 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Write integration tests against OpenAI API with rate limiting
     - _Requirements: 1.1, 3.6, 3.7_
 
-  - [ ] 3.3 Implement Anthropic adapter with Claude API support
+  - [x] 3.3 Implement Anthropic adapter with Claude API support
     - Build Anthropic message format translation and streaming client
     - Add Claude-specific tool calling and structured output handling
     - Implement proper error mapping for Anthropic API responses
