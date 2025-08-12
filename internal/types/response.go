@@ -18,13 +18,14 @@ type ChatResponse struct {
 type EventType string
 
 const (
-	EventTypeToken          EventType = "token"
-	EventTypeToolCall       EventType = "tool_call"
-	EventTypeToolResult     EventType = "tool_result"
-	EventTypeValidationFailed EventType = "validation_failed"
-	EventTypeError          EventType = "error"
-	EventTypeDone           EventType = "done"
+	EventTypeToken               EventType = "token"
+	EventTypeToolCall            EventType = "tool_call"
+	EventTypeToolResult          EventType = "tool_result"
+	EventTypeValidationFailed    EventType = "validation_failed"
+	EventTypeError               EventType = "error"
+	EventTypeDone                EventType = "done"
 	EventTypeCapabilityDowngrade EventType = "capability_downgrade"
+	EventTypeHeartbeat           EventType = "heartbeat"
 )
 
 // StreamEvent represents a single event in a stream
@@ -84,4 +85,10 @@ type CapabilityDowngradeEvent struct {
 	Reason     string `json:"reason"`
 	Original   string `json:"original"`
 	Downgraded string `json:"downgraded"`
+}
+
+// HeartbeatEvent represents a heartbeat to keep connections alive
+type HeartbeatEvent struct {
+	Timestamp time.Time `json:"timestamp"`
+	Message   string    `json:"message,omitempty"`
 }

@@ -31,8 +31,8 @@ This implementation focuses on server-side AI capabilities that matter most, avo
   - Set up build configuration with static binary flags and embedded defaults
   - _Requirements: 1.1, 1.2, 11.1, 11.2, 18.1_
 
-- [ ] 2. Streaming Architecture Implementation
-  - [ ] 2.1 Implement core streaming types and interfaces
+- [x] 2. Streaming Architecture Implementation
+  - [x] 2.1 Implement core streaming types and interfaces
     - Create StreamEvent type with standardized SSE wire format (token, tool_call, tool_result, validation_failed, error, done)
     - Implement Stream interface with bounded channel and context cancellation
     - Add SSE event formatting with bufio.Writer and http.Flusher optimization
@@ -40,14 +40,26 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Write unit tests for stream lifecycle and cancellation behavior
     - _Requirements: 2.1, 2.6, 2.7, 2.8, 12.3_
 
-  - [ ] 2.2 Build incremental JSON parser for streaming responses
+  - [x] 2.2 Build incremental JSON parser for streaming responses
     - Implement json.Decoder.Token() based parser for partial JSON chunks
+    - Enforce safety limits:
+      - maxDepth = 64, maxStringLen = 256 KiB, maxEventBytes = 1 MiB
+      - Reject on breach with error code `json_too_large`
+    - Chunking & buffers:
+      - Reassemble across SSE frames via internal ring buffer
+      - Use `sync.Pool` for buffers; do not leak pooled slices outside parse scope
+    - Numeric & UTF-8 safety:
+      - Bound numeric literal length (< 1 KiB); parse numbers as `json.Number`
+      - Validate UTF-8 across chunk boundaries; reject invalid sequences with `json_malformed`
+    - Back-pressure:
+      - Yield to heartbeat events; avoid unbounded reads
     - Add zero-copy buffer management with sync.Pool for hot paths
     - Create validation for partial responses and overflow handling
     - Write fuzz tests for JSON parser edge cases and malformed input
+    - Add property-based fuzz tests (deep nesting, split multi-byte chars, long numbers)
+    - Add adversarial tests for limit enforcement & partial-frame boundary cases
     - _Requirements: 2.6, 12.2_
-
-  - [ ] 2.3 Add backpressure and resource management
+  - [x] 2.3 Add backpressure and resource management
     - Implement bounded goroutines with configurable queue sizes (1 stream = 1 goroutine)
     - Add overflow handling that drops oldest events and emits stream_overflow error
     - Create heartbeat mechanism for SSE with 20-second intervals
