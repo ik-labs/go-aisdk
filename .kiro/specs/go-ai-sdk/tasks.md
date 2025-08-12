@@ -74,7 +74,7 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Write base adapter tests that all providers must pass
     - _Requirements: 1.3, 1.4, 17.1, 17.3_
 
-  - [ ] 3.2 Implement OpenAI adapter with streaming and tools
+  - [x] 3.2 Implement OpenAI adapter with streaming and tools
     - Create OpenAI-specific message translation and API client
     - Implement streaming chat completions with proper SSE handling
     - Add tool calling support with JSON schema validation
