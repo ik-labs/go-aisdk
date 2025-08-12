@@ -238,7 +238,7 @@ func (r *Router) capabilitiesMatch(req types.ChatRequest, caps provider.Capabili
 }
 
 // evaluatePolicy evaluates a policy for a request and returns a decision and score
-func (r *Router) evaluatePolicy(ctx context.Context, req types.ChatRequest, policy *Policy, requestID, routeID string) (*RouteDecision, float64, error) {
+func (r *Router) evaluatePolicy(_ context.Context, req types.ChatRequest, policy *Policy, requestID, routeID string) (*RouteDecision, float64, error) {
 	var bestProvider provider.Provider
 	var bestModel string
 	var bestScore float64

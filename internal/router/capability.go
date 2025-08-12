@@ -297,9 +297,10 @@ func (cm *CapabilityManager) CheckPolicyViolations(ctx context.Context, req type
 	// Return error if there are violations
 	if len(violations) > 0 {
 		violationType := violations[0].ViolationType
-		if violationType == "budget_exceeded" {
+		switch violationType {
+		case "budget_exceeded":
 			return types.NewAPIError(types.ErrBudgetExceeded, fmt.Sprintf("Request exceeds budget limit: $%.4f > $%.4f", estimatedCost, policy.BudgetUSD))
-		} else if violationType == "latency_exceeded" {
+		case "latency_exceeded":
 			return types.NewAPIError(types.ErrPolicyViolation, fmt.Sprintf("Request exceeds latency limit: %dms > %dms", estimatedLatency.Milliseconds(), policy.MaxLatencyMS))
 		}
 		return types.NewAPIError(types.ErrPolicyViolation, "Policy violation detected")

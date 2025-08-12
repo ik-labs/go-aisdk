@@ -184,7 +184,7 @@ func (r *RetryableExecutor) executeWithFallback(ctx context.Context, req types.C
 }
 
 // findFallbackProviders finds alternative providers for fallback
-func (r *RetryableExecutor) findFallbackProviders(ctx context.Context, req types.ChatRequest, policy *Policy, excludeProvider string) []*RouteDecision {
+func (r *RetryableExecutor) findFallbackProviders(_ context.Context, req types.ChatRequest, policy *Policy, excludeProvider string) []*RouteDecision {
 	var fallbacks []*RouteDecision
 
 	for _, modelName := range policy.Models {
