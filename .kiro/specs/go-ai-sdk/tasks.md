@@ -110,15 +110,15 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Write comprehensive tests for tool round-trip scenarios
     - _Requirements: 3.3, 3.5, 3.6, 3.7, 3.8_
 
-- [ ] 5. Structured Output Validation
-  - [ ] 5.1 Create generic structured output system
+- [x] 5. Structured Output Validation
+  - [x] 5.1 Create generic structured output system
     - Implement WithStructured[T any] using Go generics for type safety
     - Build strict JSON mode vs best-effort validation modes
     - Add schema-based validation with machine-readable error paths
     - Create validation result types with detailed failure information
     - _Requirements: 4.1, 4.3_
 
-  - [ ] 5.2 Add validation retry and fallback logic
+  - [x] 5.2 Add validation retry and fallback logic
     - Implement validation failure handling with system hints for retry
     - Create validation_failed event emission with schema path details
     - Add integration with router for fallback on validation failures
