@@ -66,8 +66,8 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Write stress tests for concurrent streams and memory usage
     - _Requirements: 2.3, 2.4, 12.3_
 
-- [ ] 3. Provider Adapter Framework
-  - [ ] 3.1 Create adapter base types and conformance testing
+- [-] 3. Provider Adapter Framework
+  - [x] 3.1 Create adapter base types and conformance testing
     - Define Capabilities struct with tools, json_mode, vision, parallel_calls, max_tokens
     - Implement conformance test suite with golden prompts and error mapping validation
     - Create adapter registration system with capability discovery
