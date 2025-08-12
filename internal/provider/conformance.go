@@ -201,13 +201,11 @@ func (r *ConformanceRunner) runStreamingTest(ctx context.Context, provider Provi
 	}
 
 	// Collect events from stream
-	var events []types.StreamEvent
 	var content string
 	var usage types.Usage
 	var cost types.Cost
 
 	for event := range stream.Events() {
-		events = append(events, event)
 		result.Details.EventsReceived = append(result.Details.EventsReceived, event.Type)
 
 		switch event.Type {

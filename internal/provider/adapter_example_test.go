@@ -66,11 +66,12 @@ func (e *ExampleAdapter) Chat(ctx context.Context, req types.ChatRequest) (*type
 	var responseText string
 	if len(req.Messages) > 0 && len(req.Messages[0].Content) > 0 {
 		if content, ok := req.Messages[0].Content[0].Data.(string); ok {
-			if content == "Count from 1 to 3." {
+			switch content {
+			case "Count from 1 to 3.":
 				responseText = "1, 2, 3"
-			} else if content == "Say 'Hello World' and nothing else." {
+			case "Say 'Hello World' and nothing else.":
 				responseText = "Hello World"
-			} else {
+			default:
 				responseText = "Hello World"
 			}
 		}
