@@ -147,15 +147,15 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Write tests for routing scenarios and policy enforcement
     - _Requirements: 5.4, 14.2, 14.3_
 
-- [ ] 7. Cost Accounting and Pricing
-  - [ ] 7.1 Build pricing system with versioned tables
+- [x] 7. Cost Accounting and Pricing
+  - [x] 7.1 Build pricing system with versioned tables
     - Create versioned pricing tables embedded with //go:embed
     - Implement cost calculation using actual vs estimated token counts
     - Add pricing_version tagging in metrics for cost tracking
     - Build currency handling assuming USD with conversion support
     - _Requirements: 13.1, 13.2, 13.3_
 
-  - [ ] 7.2 Implement token usage tracking and estimation
+  - [x] 7.2 Implement token usage tracking and estimation
     - Add actual token usage reporting when available from providers
     - Create token estimation using documented tokenizers with estimated=true flag
     - Implement cost metrics collection with provider-specific calculations
