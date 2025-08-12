@@ -125,22 +125,22 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Write tests for validation scenarios and error handling
     - _Requirements: 4.2, 4.3_
 
-- [ ] 6. Router and Policy Engine
-  - [ ] 6.1 Implement core routing logic
+- [x] 6. Router and Policy Engine
+  - [x] 6.1 Implement core routing logic
     - Create Router struct with policy evaluation and provider selection
     - Build Policy types supporting model lists, budgets, SLA requirements
     - Implement routing decision logic with capability-aware selection
     - Add route decision logging with request_id and route_id tracking
     - _Requirements: 5.1, 5.5, 6.3_
 
-  - [ ] 6.2 Add retry and fallback mechanisms
+  - [x] 6.2 Add retry and fallback mechanisms
     - Implement exponential backoff with jitter using custom retry logic
     - Create RetryConfig with max attempts, base delay, and jitter percentage
     - Add fallback logic for 429, 5xx, timeout, and policy violations
     - Build circuit breaker pattern for provider health management
     - _Requirements: 5.2, 5.4, 11.3_
 
-  - [ ] 6.3 Implement capability degradation and policy violations
+  - [x] 6.3 Implement capability degradation and policy violations
     - Create automatic capability downgrade (e.g., disable tools) for unsupported models
     - Add capability_downgrade event emission with clear reasoning
     - Implement policy_violation error codes for budget/latency guardrails
