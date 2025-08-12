@@ -95,15 +95,15 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Ensure all adapters pass conformance test suite and expose proper Capabilities
     - _Requirements: 1.1, 1.3_
 
-- [ ] 4. Type-Safe Tool System
-  - [ ] 4.1 Implement tool registration and schema generation
+- [x] 4. Type-Safe Tool System
+  - [x] 4.1 Implement tool registration and schema generation
     - Create Tool interface with Name, Description, Schema, Execute methods
     - Build automatic JSON schema generation from Go structs using reflection
     - Add ToolRegistry with thread-safe registration and lookup
     - Implement tool argument size limits (64KB) with deterministic errors
     - _Requirements: 3.1, 3.2, 3.6_
 
-  - [ ] 4.2 Build tool execution and validation framework
+  - [x] 4.2 Build tool execution and validation framework
     - Create safe argument decoding into typed Go values
     - Implement sequential tool call dispatching with local handler execution (parallel calls deferred to v1.1)
     - Add tool result validation and size limiting (64KB args/results, max 8 tools per turn)
