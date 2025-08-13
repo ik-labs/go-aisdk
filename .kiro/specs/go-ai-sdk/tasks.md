@@ -185,7 +185,7 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - _Requirements: 8.6, 10.6, 15.1_
 
 - [ ] 9. Caching Layer
-  - [ ] 9.1 Implement deterministic caching with in-flight deduplication
+  - [x] 9.1 Implement deterministic caching with in-flight deduplication
     - Create CacheManager with pluggable storage backends (memory/Redis)
     - Implement complete request hashing including provider, model, messages, params, response_format, json_mode, tool schemas, policy version, policy digest, capability flags
     - Add singleflight integration for in-flight request deduplication
