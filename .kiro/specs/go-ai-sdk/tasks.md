@@ -162,8 +162,8 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Write tests for cost accounting accuracy and edge cases
     - _Requirements: 6.4, 13.2, 13.4_
 
-- [ ] 8. Gateway HTTP Service
-  - [ ] 8.1 Create HTTP server with REST endpoints
+- [-] 8. Gateway HTTP Service
+  - [x] 8.1 Create HTTP server with REST endpoints
     - Implement HTTP server with /v1/chat and /v1/stream endpoints (tools execute in apps via stream events)
     - Add health check endpoints /live (always 200) and /ready (config loaded)
     - Create SSE streaming handler with X-Event-Stream-Version header and proper CORS support

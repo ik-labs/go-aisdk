@@ -1,14 +1,13 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"log"
+	"log/slog"
 	"os"
-	"os/signal"
-	"syscall"
-	"time"
+
+	"github.com/example/go-ai-sdk/internal/gateway"
 )
 
 var (
@@ -46,60 +45,28 @@ func main() {
 
 // runGatewayServer initializes and runs the gateway server
 func runGatewayServer(configFile, port string) error {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	// Create logger
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
+		Level: slog.LevelInfo,
+	}))
 
-	// Handle graceful shutdown
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
-
-	go func() {
-		<-sigChan
-		log.Println("Received shutdown signal, gracefully shutting down...")
-		cancel()
-	}()
+	// Create server configuration
+	config := gateway.DefaultConfig()
+	if port != "" {
+		config.Port = port
+	}
 
 	// TODO: Load configuration from file if provided
 	if configFile != "" {
-		log.Printf("Loading configuration from: %s", configFile)
-		// Implementation needed
+		logger.Info("Configuration file loading not yet implemented", "file", configFile)
+		// Implementation will be added in task 8.3
 	}
 
-	// TODO: Initialize streaming manager with backpressure
-	// Example of how it would be used:
-	/*
-		backpressureConfig := streaming.BackpressureConfig{
-			StreamManager: streaming.StreamManagerConfig{
-				MaxConcurrentStreams: 100,
-				QueueSize:           1000,
-				HeartbeatInterval:   30 * time.Second,
-			},
-			ResourceMonitor: streaming.ResourceMonitorConfig{
-				MaxMemoryMB:        1024,
-				MaxGoroutines:      500,
-				CheckInterval:      5 * time.Second,
-				MemoryThreshold:    0.8,
-				GoroutineThreshold: 0.8,
-			},
-			ThrottleEnabled: true,
-		}
+	// Create and start the gateway server
+	server := gateway.NewServer(config, logger)
 
-		manager := streaming.NewBackpressureManager(backpressureConfig)
-		defer manager.Close()
-	*/
+	logger.Info("Starting gateway server", "port", config.Port)
 
-	// TODO: Set up HTTP server with streaming endpoints
-	log.Printf("Gateway server would start on port %s", port)
-	log.Println("Gateway server initialization not yet implemented")
-
-	// Simulate server running - remove this when actual implementation is added
-	select {
-	case <-ctx.Done():
-		log.Println("Gateway server shutdown complete")
-		return nil
-	case <-time.After(1 * time.Hour):
-		// Prevent infinite running in examples
-		log.Println("Demo timeout reached")
-		return nil
-	}
+	// Run with graceful shutdown
+	return gateway.RunWithGracefulShutdown(server, logger)
 }
