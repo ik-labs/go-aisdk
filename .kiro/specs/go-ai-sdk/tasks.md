@@ -177,7 +177,7 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Build rate limiting with per-tenant concurrent stream limits (default 200) and 429 responses with Retry-After headers
     - _Requirements: 8.2, 8.3, 8.4, 8.5, 8.6, 15.2_
 
-  - [ ] 8.3 Add request/response middleware and logging
+  - [x] 8.3 Add request/response middleware and logging
     - Implement request correlation with request_id generation
     - Add structured JSON logging with PII redaction patterns
     - Create audit trail logging with hash + metadata (no prompt bodies by default)

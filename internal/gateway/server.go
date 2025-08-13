@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/example/go-ai-sdk/internal/auth"
+	"github.com/example/go-ai-sdk/internal/logging"
+	"github.com/example/go-ai-sdk/internal/middleware"
 	"github.com/example/go-ai-sdk/internal/provider"
 	"github.com/example/go-ai-sdk/internal/router"
 	"github.com/example/go-ai-sdk/internal/streaming"
@@ -24,7 +26,8 @@ type Server struct {
 	router          *router.Router
 	streamManager   *streaming.StreamManager
 	authMiddleware  *auth.AuthMiddleware
-	logger          *slog.Logger
+	logger          *logging.Logger
+	slogger         *slog.Logger
 	config          *Config
 	configLoaded    bool
 	shutdownTimeout time.Duration
@@ -85,18 +88,32 @@ func DefaultConfig() *Config {
 }
 
 // NewServer creates a new gateway server
-func NewServer(config *Config, logger *slog.Logger) *Server {
+func NewServer(config *Config, slogger *slog.Logger) *Server {
 	if config == nil {
 		config = DefaultConfig()
 	}
-	if logger == nil {
-		logger = slog.Default()
+	if slogger == nil {
+		slogger = slog.Default()
 	}
 
 	// Override port from environment if set (PaaS compatibility)
 	if port := os.Getenv("PORT"); port != "" {
 		config.Port = port
 	}
+
+	// Create structured logger
+	loggingConfig := &logging.Config{
+		Level:      slog.LevelInfo,
+		RedactPII:  true,
+		LogPrompts: false, // Hash + metadata only by default
+	}
+
+	// Override from environment
+	if os.Getenv("LOG_PROMPTS") == "true" {
+		loggingConfig.LogPrompts = true
+	}
+
+	logger := logging.NewLogger(loggingConfig, slogger.Handler())
 
 	// Create tenant store and auth middleware
 	var authMiddleware *auth.AuthMiddleware
@@ -105,22 +122,23 @@ func NewServer(config *Config, logger *slog.Logger) *Server {
 
 		// Create default tenant for development/testing
 		if _, _, err := tenantStore.CreateDefaultTenant(); err != nil {
-			logger.Error("Failed to create default tenant", "error", err)
+			slogger.Error("Failed to create default tenant", "error", err)
 		}
 
 		authMiddleware = auth.NewAuthMiddleware(auth.AuthMiddlewareConfig{
 			HMACSecretKey: config.Auth.HMACSecretKey,
 			JWTSecretKey:  config.Auth.JWTSecretKey,
 			TenantStore:   tenantStore,
-			Logger:        &slogAdapter{logger},
+			Logger:        &slogAdapter{slogger},
 		})
 	}
 
 	server := &Server{
-		router:          router.NewRouter(logger),
+		router:          router.NewRouter(slogger),
 		streamManager:   streaming.NewStreamManager(config.StreamConfig),
 		authMiddleware:  authMiddleware,
 		logger:          logger,
+		slogger:         slogger,
 		config:          config,
 		configLoaded:    true, // Will be false until actual config loading is implemented
 		shutdownTimeout: config.ShutdownTimeout,
@@ -139,15 +157,15 @@ func NewServer(config *Config, logger *slog.Logger) *Server {
 	return server
 }
 
-// setupRoutes configures the HTTP routes
-func (s *Server) setupRoutes() *http.ServeMux {
+// setupRoutes configures the HTTP routes with middleware chain
+func (s *Server) setupRoutes() http.Handler {
 	mux := http.NewServeMux()
 
-	// Health check endpoints
+	// Health check endpoints (no middleware needed)
 	mux.HandleFunc("/live", s.handleLiveness)
 	mux.HandleFunc("/ready", s.handleReadiness)
 
-	// API endpoints with authentication
+	// API endpoints with full middleware chain
 	if s.authMiddleware != nil {
 		mux.HandleFunc("/v1/chat", s.corsMiddleware(s.authMiddleware.Authenticate(s.handleChat)))
 		mux.HandleFunc("/v1/stream", s.corsMiddleware(s.authMiddleware.StreamMiddleware(s.authMiddleware.Authenticate(s.handleStream))))
@@ -160,7 +178,17 @@ func (s *Server) setupRoutes() *http.ServeMux {
 	// Metrics endpoint (will be implemented in later tasks)
 	mux.HandleFunc("/metrics", s.handleMetrics)
 
-	return mux
+	// Apply middleware chain to all routes
+	handler := middleware.Chain(
+		middleware.SecurityHeadersMiddleware,
+		middleware.RequestIDMiddleware,
+		middleware.LoggingMiddleware(s.logger),
+		middleware.ErrorHandlingMiddleware(s.logger),
+		middleware.TimeoutMiddleware(s.config.ReadTimeout),
+		middleware.RateLimitMiddleware, // Placeholder for now
+	)(mux)
+
+	return handler
 }
 
 // Start starts the HTTP server
@@ -169,7 +197,10 @@ func (s *Server) Start(ctx context.Context) error {
 		"port", s.config.Port,
 		"read_timeout", s.config.ReadTimeout,
 		"write_timeout", s.config.WriteTimeout,
-		"idle_timeout", s.config.IdleTimeout)
+		"idle_timeout", s.config.IdleTimeout,
+		"auth_enabled", s.config.Auth.Enabled,
+		"cors_enabled", s.config.CORS.Enabled,
+	)
 
 	// Start server in a goroutine
 	errChan := make(chan error, 1)
@@ -265,6 +296,8 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	start := time.Now()
+
 	// Parse request
 	var req types.ChatRequest
 	if err := s.parseJSONRequest(r, &req); err != nil {
@@ -275,8 +308,10 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	// Ensure non-streaming
 	req.Stream = false
 
-	// Generate request ID if not provided
-	if req.Metadata.RequestID == "" {
+	// Use request ID from middleware or generate one
+	if requestID := middleware.GetRequestID(r.Context()); requestID != "" && req.Metadata.RequestID == "" {
+		req.Metadata.RequestID = requestID
+	} else if req.Metadata.RequestID == "" {
 		req.Metadata.RequestID = s.generateRequestID()
 	}
 
@@ -284,44 +319,52 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	var tenantID string
 	if authCtx, ok := auth.GetAuthContext(r); ok {
 		tenantID = authCtx.TenantID
+		req.Metadata.TenantID = tenantID
 	}
 
-	s.logger.Info("Processing chat request",
-		"request_id", req.Metadata.RequestID,
-		"tenant_id", tenantID,
-		"model", req.Model,
-		"messages", len(req.Messages),
-		"tools", len(req.Tools))
+	// Log the incoming request
+	s.logger.LogRequest(r.Context(), &req, tenantID)
 
 	// Route the request
 	decision, err := s.router.RouteRequest(r.Context(), req)
 	if err != nil {
-		s.logger.Error("Routing failed", "request_id", req.Metadata.RequestID, "error", err)
+		s.logger.LogError(r.Context(), err, req.Metadata.RequestID, "stage", "routing")
 		s.writeAPIError(w, err)
 		return
 	}
 
+	// Log routing decision
+	s.logger.LogRouteDecision(r.Context(), req.Metadata.RequestID, decision.Provider, decision.Model, decision.Reason)
+
 	// Get the provider
 	provider, exists := s.router.GetProvider(decision.Provider)
 	if !exists {
-		s.logger.Error("Provider not found", "provider", decision.Provider, "request_id", req.Metadata.RequestID)
-		s.writeError(w, types.NewAPIError(types.ErrProviderUnavailable, "Provider not available"), http.StatusServiceUnavailable)
+		err := types.NewAPIError(types.ErrProviderUnavailable, "Provider not available")
+		s.logger.LogError(r.Context(), err, req.Metadata.RequestID, "provider", decision.Provider)
+		s.writeError(w, err, http.StatusServiceUnavailable)
 		return
 	}
 
 	// Execute the request
 	response, err := provider.Chat(r.Context(), req)
 	if err != nil {
-		s.logger.Error("Provider request failed", "provider", decision.Provider, "request_id", req.Metadata.RequestID, "error", err)
+		s.logger.LogError(r.Context(), err, req.Metadata.RequestID, "provider", decision.Provider, "stage", "execution")
 		s.writeAPIError(w, err)
 		return
 	}
+
+	// Calculate processing time
+	duration := time.Since(start)
+	response.Metadata.ProcessingTime = duration
+
+	// Log successful response
+	s.logger.LogResponse(r.Context(), response, duration)
 
 	// Write successful response
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(response); err != nil {
-		s.logger.Error("Failed to encode response", "request_id", req.Metadata.RequestID, "error", err)
+		s.logger.LogError(r.Context(), err, req.Metadata.RequestID, "stage", "response_encoding")
 	}
 }
 
@@ -331,6 +374,8 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, types.NewAPIError(types.ErrInvalidParams, "Method not allowed"), http.StatusMethodNotAllowed)
 		return
 	}
+
+	start := time.Now()
 
 	// Parse request
 	var req types.ChatRequest
@@ -342,8 +387,10 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 	// Ensure streaming
 	req.Stream = true
 
-	// Generate request ID if not provided
-	if req.Metadata.RequestID == "" {
+	// Use request ID from middleware or generate one
+	if requestID := middleware.GetRequestID(r.Context()); requestID != "" && req.Metadata.RequestID == "" {
+		req.Metadata.RequestID = requestID
+	} else if req.Metadata.RequestID == "" {
 		req.Metadata.RequestID = s.generateRequestID()
 	}
 
@@ -351,28 +398,29 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 	var tenantID string
 	if authCtx, ok := auth.GetAuthContext(r); ok {
 		tenantID = authCtx.TenantID
+		req.Metadata.TenantID = tenantID
 	}
 
-	s.logger.Info("Processing stream request",
-		"request_id", req.Metadata.RequestID,
-		"tenant_id", tenantID,
-		"model", req.Model,
-		"messages", len(req.Messages),
-		"tools", len(req.Tools))
+	// Log the streaming request start
+	s.logger.LogStreamStart(r.Context(), &req, tenantID)
 
 	// Route the request
 	decision, err := s.router.RouteRequest(r.Context(), req)
 	if err != nil {
-		s.logger.Error("Routing failed", "request_id", req.Metadata.RequestID, "error", err)
+		s.logger.LogError(r.Context(), err, req.Metadata.RequestID, "stage", "routing")
 		s.writeStreamError(w, req.Metadata.RequestID, err)
 		return
 	}
 
+	// Log routing decision
+	s.logger.LogRouteDecision(r.Context(), req.Metadata.RequestID, decision.Provider, decision.Model, decision.Reason)
+
 	// Get the provider
 	provider, exists := s.router.GetProvider(decision.Provider)
 	if !exists {
-		s.logger.Error("Provider not found", "provider", decision.Provider, "request_id", req.Metadata.RequestID)
-		s.writeStreamError(w, req.Metadata.RequestID, types.NewAPIError(types.ErrProviderUnavailable, "Provider not available"))
+		err := types.NewAPIError(types.ErrProviderUnavailable, "Provider not available")
+		s.logger.LogError(r.Context(), err, req.Metadata.RequestID, "provider", decision.Provider)
+		s.writeStreamError(w, req.Metadata.RequestID, err)
 		return
 	}
 
@@ -383,7 +431,7 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 	// Execute streaming request
 	providerStream, err := provider.Stream(r.Context(), req)
 	if err != nil {
-		s.logger.Error("Provider stream failed", "provider", decision.Provider, "request_id", req.Metadata.RequestID, "error", err)
+		s.logger.LogError(r.Context(), err, req.Metadata.RequestID, "provider", decision.Provider, "stage", "stream_start")
 		s.writeStreamErrorToSSE(sseWriter, req.Metadata.RequestID, err)
 		return
 	}
@@ -397,10 +445,40 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 	}
 	defer streamAdapter.Close()
 
-	// Stream events to SSE
-	if err := streaming.StreamToSSE(r.Context(), streamAdapter, sseWriter, s.config.HeartbeatInterval); err != nil {
-		s.logger.Error("SSE streaming failed", "request_id", req.Metadata.RequestID, "error", err)
+	// Track final usage and cost for logging
+	var finalUsage *types.Usage
+	var finalCost *types.Cost
+
+	// Create a wrapper to capture final events
+	eventChan := make(chan types.StreamEvent, 1)
+	go func() {
+		defer close(eventChan)
+		for event := range streamAdapter.Events() {
+			if event.Type == types.EventTypeDone {
+				if doneEvent, ok := event.Data.(types.DoneEvent); ok {
+					finalUsage = &doneEvent.Usage
+					finalCost = &doneEvent.Cost
+				}
+			}
+			eventChan <- event
+		}
+	}()
+
+	// Create new adapter with wrapped channel
+	wrappedAdapter := &wrappedStreamAdapter{
+		events:    eventChan,
+		ctx:       r.Context(),
+		requestID: req.Metadata.RequestID,
 	}
+
+	// Stream events to SSE
+	if err := streaming.StreamToSSE(r.Context(), wrappedAdapter, sseWriter, s.config.HeartbeatInterval); err != nil {
+		s.logger.LogError(r.Context(), err, req.Metadata.RequestID, "stage", "sse_streaming")
+	}
+
+	// Log stream completion
+	duration := time.Since(start)
+	s.logger.LogStreamEnd(r.Context(), req.Metadata.RequestID, finalUsage, finalCost, duration)
 }
 
 // handleMetrics handles the /metrics endpoint (placeholder for now)
@@ -613,6 +691,33 @@ func (a *providerStreamAdapter) Context() context.Context {
 // RequestID returns the request ID
 func (a *providerStreamAdapter) RequestID() string {
 	return a.requestID
+}
+
+// wrappedStreamAdapter wraps a stream event channel
+type wrappedStreamAdapter struct {
+	events    <-chan types.StreamEvent
+	ctx       context.Context
+	requestID string
+}
+
+// Events returns the events channel
+func (w *wrappedStreamAdapter) Events() <-chan types.StreamEvent {
+	return w.events
+}
+
+// Close is a no-op for the wrapper
+func (w *wrappedStreamAdapter) Close() error {
+	return nil
+}
+
+// Context returns the adapter's context
+func (w *wrappedStreamAdapter) Context() context.Context {
+	return w.ctx
+}
+
+// RequestID returns the request ID
+func (w *wrappedStreamAdapter) RequestID() string {
+	return w.requestID
 }
 
 // slogAdapter adapts slog.Logger to auth.Logger interface

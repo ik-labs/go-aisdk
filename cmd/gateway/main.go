@@ -6,6 +6,7 @@ import (
 	"log"
 	"log/slog"
 	"os"
+	"strings"
 
 	"github.com/example/go-ai-sdk/internal/gateway"
 )
@@ -45,9 +46,22 @@ func main() {
 
 // runGatewayServer initializes and runs the gateway server
 func runGatewayServer(configFile, port string) error {
-	// Create logger
+	// Create structured logger with JSON output
+	logLevel := slog.LevelInfo
+	if level := os.Getenv("LOG_LEVEL"); level != "" {
+		switch strings.ToLower(level) {
+		case "debug":
+			logLevel = slog.LevelDebug
+		case "warn":
+			logLevel = slog.LevelWarn
+		case "error":
+			logLevel = slog.LevelError
+		}
+	}
+
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{
-		Level: slog.LevelInfo,
+		Level:     logLevel,
+		AddSource: logLevel == slog.LevelDebug, // Add source info for debug level
 	}))
 
 	// Create server configuration
@@ -56,16 +70,38 @@ func runGatewayServer(configFile, port string) error {
 		config.Port = port
 	}
 
+	// Load configuration from environment variables
+	if hmacKey := os.Getenv("GATEWAY_HMAC_KEY"); hmacKey != "" {
+		config.Auth.HMACSecretKey = hmacKey
+	}
+	if jwtKey := os.Getenv("GATEWAY_JWT_KEY"); jwtKey != "" {
+		config.Auth.JWTSecretKey = jwtKey
+	}
+	if authEnabled := os.Getenv("AUTH_ENABLED"); authEnabled == "false" {
+		config.Auth.Enabled = false
+	}
+	if corsEnabled := os.Getenv("CORS_ENABLED"); corsEnabled == "true" {
+		config.CORS.Enabled = true
+		if origins := os.Getenv("CORS_ORIGINS"); origins != "" {
+			config.CORS.AllowOrigins = strings.Split(origins, ",")
+		}
+	}
+
 	// TODO: Load configuration from file if provided
 	if configFile != "" {
 		logger.Info("Configuration file loading not yet implemented", "file", configFile)
-		// Implementation will be added in task 8.3
+		// Implementation will be added in future tasks
 	}
 
 	// Create and start the gateway server
 	server := gateway.NewServer(config, logger)
 
-	logger.Info("Starting gateway server", "port", config.Port)
+	logger.Info("Starting gateway server",
+		"version", version,
+		"port", config.Port,
+		"auth_enabled", config.Auth.Enabled,
+		"cors_enabled", config.CORS.Enabled,
+	)
 
 	// Run with graceful shutdown
 	return gateway.RunWithGracefulShutdown(server, logger)
