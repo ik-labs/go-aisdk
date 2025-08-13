@@ -119,16 +119,12 @@ func (cc *CostCollector) RecordEstimatedResponse(requestID, provider, model stri
 	// Update the estimated usage
 	cc.usageTracker.RecordEstimated(requestID, estimatedUsage)
 
-	// Calculate cost with updated estimates
-	costEstimate := cc.pricingManager.CalculateCost(estimatedUsage)
-	costEstimate.Estimated = true
-
 	// This is still an estimate, so we don't need to subtract/add
 	// The metrics were already updated in RecordRequest
 }
 
 // updateActualMetrics updates metrics with actual usage (separate from estimates)
-func (cc *CostCollector) updateActualMetrics(provider, model string, usage types.TokenUsage, cost types.CostEstimate) {
+func (cc *CostCollector) updateActualMetrics(provider, model string, _ types.TokenUsage, cost types.CostEstimate) {
 	// Initialize provider metrics if needed
 	if _, exists := cc.providerMetrics[provider]; !exists {
 		cc.providerMetrics[provider] = &ProviderMetrics{
