@@ -170,7 +170,7 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Build graceful shutdown with SIGTERM handling and connection draining
     - _Requirements: 8.1, 8.8, 12.4_
 
-  - [ ] 8.2 Implement authentication and multi-tenancy
+  - [x] 8.2 Implement authentication and multi-tenancy
     - Create HMAC request signing for server-to-gateway communication with ±2 minute clock-skew tolerance
     - Add JWT authentication for browser clients with 10-minute expiration (HMAC secret never sent to browsers)
     - Implement idempotency key support with per-tenant scope and 1-hour TTL

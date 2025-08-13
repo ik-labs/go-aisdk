@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/example/go-ai-sdk/internal/auth"
 	"github.com/example/go-ai-sdk/internal/provider"
 	"github.com/example/go-ai-sdk/internal/router"
 	"github.com/example/go-ai-sdk/internal/streaming"
@@ -22,6 +23,7 @@ type Server struct {
 	httpServer      *http.Server
 	router          *router.Router
 	streamManager   *streaming.StreamManager
+	authMiddleware  *auth.AuthMiddleware
 	logger          *slog.Logger
 	config          *Config
 	configLoaded    bool
@@ -39,6 +41,14 @@ type Config struct {
 	HeartbeatInterval time.Duration                 `yaml:"heartbeat_interval" json:"heartbeat_interval"`
 	StreamConfig      streaming.StreamManagerConfig `yaml:"stream_config" json:"stream_config"`
 	CORS              CORSConfig                    `yaml:"cors" json:"cors"`
+	Auth              AuthConfig                    `yaml:"auth" json:"auth"`
+}
+
+// AuthConfig holds authentication configuration
+type AuthConfig struct {
+	HMACSecretKey string `yaml:"hmac_secret_key" json:"hmac_secret_key"`
+	JWTSecretKey  string `yaml:"jwt_secret_key" json:"jwt_secret_key"`
+	Enabled       bool   `yaml:"enabled" json:"enabled"`
 }
 
 // CORSConfig holds CORS configuration
@@ -63,8 +73,13 @@ func DefaultConfig() *Config {
 		CORS: CORSConfig{
 			Enabled:      false, // Disabled by default for security
 			AllowOrigins: []string{},
-			AllowHeaders: []string{"Content-Type", "Authorization", "X-Request-ID", "X-Idempotency-Key"},
+			AllowHeaders: []string{"Content-Type", "Authorization", "X-Request-ID", "X-Idempotency-Key", "X-Timestamp"},
 			AllowMethods: []string{"GET", "POST", "OPTIONS"},
+		},
+		Auth: AuthConfig{
+			HMACSecretKey: "change-this-hmac-secret-in-production",
+			JWTSecretKey:  "change-this-jwt-secret-in-production",
+			Enabled:       true,
 		},
 	}
 }
@@ -83,9 +98,28 @@ func NewServer(config *Config, logger *slog.Logger) *Server {
 		config.Port = port
 	}
 
+	// Create tenant store and auth middleware
+	var authMiddleware *auth.AuthMiddleware
+	if config.Auth.Enabled {
+		tenantStore := auth.NewInMemoryTenantStore()
+
+		// Create default tenant for development/testing
+		if _, _, err := tenantStore.CreateDefaultTenant(); err != nil {
+			logger.Error("Failed to create default tenant", "error", err)
+		}
+
+		authMiddleware = auth.NewAuthMiddleware(auth.AuthMiddlewareConfig{
+			HMACSecretKey: config.Auth.HMACSecretKey,
+			JWTSecretKey:  config.Auth.JWTSecretKey,
+			TenantStore:   tenantStore,
+			Logger:        &slogAdapter{logger},
+		})
+	}
+
 	server := &Server{
 		router:          router.NewRouter(logger),
 		streamManager:   streaming.NewStreamManager(config.StreamConfig),
+		authMiddleware:  authMiddleware,
 		logger:          logger,
 		config:          config,
 		configLoaded:    true, // Will be false until actual config loading is implemented
@@ -113,9 +147,15 @@ func (s *Server) setupRoutes() *http.ServeMux {
 	mux.HandleFunc("/live", s.handleLiveness)
 	mux.HandleFunc("/ready", s.handleReadiness)
 
-	// API endpoints
-	mux.HandleFunc("/v1/chat", s.corsMiddleware(s.handleChat))
-	mux.HandleFunc("/v1/stream", s.corsMiddleware(s.handleStream))
+	// API endpoints with authentication
+	if s.authMiddleware != nil {
+		mux.HandleFunc("/v1/chat", s.corsMiddleware(s.authMiddleware.Authenticate(s.handleChat)))
+		mux.HandleFunc("/v1/stream", s.corsMiddleware(s.authMiddleware.StreamMiddleware(s.authMiddleware.Authenticate(s.handleStream))))
+	} else {
+		// No authentication - for development only
+		mux.HandleFunc("/v1/chat", s.corsMiddleware(s.handleChat))
+		mux.HandleFunc("/v1/stream", s.corsMiddleware(s.handleStream))
+	}
 
 	// Metrics endpoint (will be implemented in later tasks)
 	mux.HandleFunc("/metrics", s.handleMetrics)
@@ -166,6 +206,11 @@ func (s *Server) Shutdown() error {
 	if err := s.streamManager.Close(); err != nil {
 		s.logger.Error("Error closing stream manager", "error", err)
 		return err
+	}
+
+	// Close auth middleware
+	if s.authMiddleware != nil {
+		s.authMiddleware.Close()
 	}
 
 	s.logger.Info("Gateway server shutdown complete")
@@ -235,8 +280,15 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		req.Metadata.RequestID = s.generateRequestID()
 	}
 
+	// Get auth context if available
+	var tenantID string
+	if authCtx, ok := auth.GetAuthContext(r); ok {
+		tenantID = authCtx.TenantID
+	}
+
 	s.logger.Info("Processing chat request",
 		"request_id", req.Metadata.RequestID,
+		"tenant_id", tenantID,
 		"model", req.Model,
 		"messages", len(req.Messages),
 		"tools", len(req.Tools))
@@ -295,8 +347,15 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 		req.Metadata.RequestID = s.generateRequestID()
 	}
 
+	// Get auth context if available
+	var tenantID string
+	if authCtx, ok := auth.GetAuthContext(r); ok {
+		tenantID = authCtx.TenantID
+	}
+
 	s.logger.Info("Processing stream request",
 		"request_id", req.Metadata.RequestID,
+		"tenant_id", tenantID,
 		"model", req.Model,
 		"messages", len(req.Messages),
 		"tools", len(req.Tools))
@@ -554,4 +613,21 @@ func (a *providerStreamAdapter) Context() context.Context {
 // RequestID returns the request ID
 func (a *providerStreamAdapter) RequestID() string {
 	return a.requestID
+}
+
+// slogAdapter adapts slog.Logger to auth.Logger interface
+type slogAdapter struct {
+	logger *slog.Logger
+}
+
+func (s *slogAdapter) Info(msg string, fields ...interface{}) {
+	s.logger.Info(msg, fields...)
+}
+
+func (s *slogAdapter) Error(msg string, fields ...interface{}) {
+	s.logger.Error(msg, fields...)
+}
+
+func (s *slogAdapter) Warn(msg string, fields ...interface{}) {
+	s.logger.Warn(msg, fields...)
 }

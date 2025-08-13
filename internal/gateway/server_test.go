@@ -16,6 +16,7 @@ import (
 
 func TestNewServer(t *testing.T) {
 	config := DefaultConfig()
+	config.Auth.Enabled = false // Disable auth for testing
 	server := NewServer(config, nil)
 
 	require.NotNil(t, server)
@@ -26,7 +27,9 @@ func TestNewServer(t *testing.T) {
 }
 
 func TestHealthEndpoints(t *testing.T) {
-	server := NewServer(DefaultConfig(), nil)
+	config := DefaultConfig()
+	config.Auth.Enabled = false // Disable auth for testing
+	server := NewServer(config, nil)
 	mux := server.setupRoutes()
 
 	t.Run("liveness endpoint", func(t *testing.T) {
@@ -81,7 +84,9 @@ func TestHealthEndpoints(t *testing.T) {
 }
 
 func TestChatEndpoint(t *testing.T) {
-	server := NewServer(DefaultConfig(), nil)
+	config := DefaultConfig()
+	config.Auth.Enabled = false // Disable auth for testing
+	server := NewServer(config, nil)
 	mux := server.setupRoutes()
 
 	t.Run("method not allowed", func(t *testing.T) {
@@ -138,7 +143,9 @@ func TestChatEndpoint(t *testing.T) {
 }
 
 func TestStreamEndpoint(t *testing.T) {
-	server := NewServer(DefaultConfig(), nil)
+	config := DefaultConfig()
+	config.Auth.Enabled = false // Disable auth for testing
+	server := NewServer(config, nil)
 	mux := server.setupRoutes()
 
 	t.Run("method not allowed", func(t *testing.T) {
@@ -165,6 +172,7 @@ func TestCORSMiddleware(t *testing.T) {
 	t.Run("CORS disabled", func(t *testing.T) {
 		config := DefaultConfig()
 		config.CORS.Enabled = false
+		config.Auth.Enabled = false // Disable auth for testing
 		server := NewServer(config, nil)
 
 		handler := server.corsMiddleware(func(w http.ResponseWriter, r *http.Request) {
@@ -187,6 +195,7 @@ func TestCORSMiddleware(t *testing.T) {
 		config.CORS.AllowOrigins = []string{"https://example.com", "https://test.com"}
 		config.CORS.AllowHeaders = []string{"Content-Type", "Authorization"}
 		config.CORS.AllowMethods = []string{"GET", "POST"}
+		config.Auth.Enabled = false // Disable auth for testing
 		server := NewServer(config, nil)
 
 		handler := server.corsMiddleware(func(w http.ResponseWriter, r *http.Request) {
@@ -209,6 +218,7 @@ func TestCORSMiddleware(t *testing.T) {
 		config := DefaultConfig()
 		config.CORS.Enabled = true
 		config.CORS.AllowOrigins = []string{"*"}
+		config.Auth.Enabled = false // Disable auth for testing
 		server := NewServer(config, nil)
 
 		handler := server.corsMiddleware(func(w http.ResponseWriter, r *http.Request) {
@@ -226,7 +236,9 @@ func TestCORSMiddleware(t *testing.T) {
 }
 
 func TestErrorCodeToHTTPStatus(t *testing.T) {
-	server := NewServer(DefaultConfig(), nil)
+	config := DefaultConfig()
+	config.Auth.Enabled = false // Disable auth for testing
+	server := NewServer(config, nil)
 
 	tests := []struct {
 		code     types.ErrorCode
@@ -252,7 +264,8 @@ func TestErrorCodeToHTTPStatus(t *testing.T) {
 
 func TestGracefulShutdown(t *testing.T) {
 	config := DefaultConfig()
-	config.Port = "0" // Use random available port
+	config.Port = "0"           // Use random available port
+	config.Auth.Enabled = false // Disable auth for testing
 	server := NewServer(config, nil)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -283,6 +296,7 @@ func TestGracefulShutdown(t *testing.T) {
 func TestRequestSizeLimit(t *testing.T) {
 	config := DefaultConfig()
 	config.MaxRequestSize = 100 // Very small limit for testing
+	config.Auth.Enabled = false // Disable auth for testing
 	server := NewServer(config, nil)
 	mux := server.setupRoutes()
 
@@ -302,7 +316,9 @@ func TestRequestSizeLimit(t *testing.T) {
 }
 
 func TestGenerateRequestID(t *testing.T) {
-	server := NewServer(DefaultConfig(), nil)
+	config := DefaultConfig()
+	config.Auth.Enabled = false // Disable auth for testing
+	server := NewServer(config, nil)
 
 	id1 := server.generateRequestID()
 	time.Sleep(1 * time.Nanosecond) // Ensure different timestamps
