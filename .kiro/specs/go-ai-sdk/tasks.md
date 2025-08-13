@@ -184,7 +184,7 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Build middleware chain for auth, logging, metrics, and error handling
     - _Requirements: 8.6, 10.6, 15.1_
 
-- [ ] 9. Caching Layer
+- [x] 9. Caching Layer
   - [x] 9.1 Implement deterministic caching with in-flight deduplication
     - Create CacheManager with pluggable storage backends (memory/Redis)
     - Implement complete request hashing including provider, model, messages, params, response_format, json_mode, tool schemas, policy version, policy digest, capability flags
@@ -192,7 +192,7 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Build cache TTL management and eviction policies (non-streaming responses only)
     - _Requirements: 9.1, 9.2, 9.6_
 
-  - [ ] 9.2 Add cache performance monitoring and opt-out
+  - [x] 9.2 Add cache performance monitoring and opt-out
     - Implement cache-hit metrics for monitoring and optimization
     - Create per-request cache opt-out mechanisms
     - Add cache performance tracking with hit/miss ratios

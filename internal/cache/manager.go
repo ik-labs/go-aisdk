@@ -13,48 +13,83 @@ import (
 
 // Manager handles caching with in-flight deduplication
 type Manager struct {
-	store      CacheStore
-	hasher     *RequestHasher
-	inflight   *singleflight.Group
-	config     CacheConfig
-	metrics    *CacheMetrics
-	metricsMux sync.RWMutex
+	store         CacheStore
+	hasher        *RequestHasher
+	inflight      *singleflight.Group
+	config        CacheConfig
+	metrics       *CacheMetrics
+	metricsMux    sync.RWMutex
+	monitor       *PerformanceMonitor
+	optOutChecker *OptOutChecker
 }
 
 // NewManager creates a new cache manager
 func NewManager(store CacheStore, config CacheConfig) *Manager {
+	monitor := NewPerformanceMonitor(config.Enabled)
 	return &Manager{
-		store:    store,
-		hasher:   &RequestHasher{},
-		inflight: &singleflight.Group{},
-		config:   config,
-		metrics: &CacheMetrics{
-			LastUpdated: time.Now(),
-		},
+		store:         store,
+		hasher:        &RequestHasher{},
+		inflight:      &singleflight.Group{},
+		config:        config,
+		metrics:       &CacheMetrics{LastUpdated: time.Now()},
+		monitor:       monitor,
+		optOutChecker: NewOptOutChecker(monitor),
+	}
+}
+
+// NewManagerWithMonitoring creates a new cache manager with custom monitoring
+func NewManagerWithMonitoring(store CacheStore, config CacheConfig, monitor *PerformanceMonitor) *Manager {
+	return &Manager{
+		store:         store,
+		hasher:        &RequestHasher{},
+		inflight:      &singleflight.Group{},
+		config:        config,
+		metrics:       &CacheMetrics{LastUpdated: time.Now()},
+		monitor:       monitor,
+		optOutChecker: NewOptOutChecker(monitor),
 	}
 }
 
 // Get retrieves a cached response or executes the provided function
 func (m *Manager) Get(ctx context.Context, req CacheableRequest, fn func() (*types.ChatResponse, error)) (*types.ChatResponse, error) {
+	return m.GetWithOptOut(ctx, req, fn, nil)
+}
+
+// GetWithOptOut retrieves a cached response with explicit opt-out support
+func (m *Manager) GetWithOptOut(ctx context.Context, req CacheableRequest, fn func() (*types.ChatResponse, error), optOut *CacheOptOut) (*types.ChatResponse, error) {
 	if !m.config.Enabled {
+		return fn()
+	}
+
+	// Check for opt-out conditions
+	if shouldOptOut, _ := m.optOutChecker.ShouldOptOut(ctx, req, optOut); shouldOptOut {
+		if m.monitor.IsEnabled() {
+			m.monitor.RecordOptOut()
+		}
 		return fn()
 	}
 
 	// Generate cache key
 	key, err := m.hasher.Hash(req)
 	if err != nil {
+		if m.monitor.IsEnabled() {
+			m.monitor.RecordError()
+		}
 		return fn()
 	}
 
 	// Check key size limit
 	if len(key) > m.config.MaxKeySize {
 		atomic.AddInt64(&m.metrics.Errors, 1)
+		if m.monitor.IsEnabled() {
+			m.monitor.RecordError()
+		}
 		return fn()
 	}
 
 	// Use singleflight to deduplicate in-flight requests
 	result, err, _ := m.inflight.Do(key, func() (interface{}, error) {
-		return m.getOrExecute(ctx, key, fn)
+		return m.getOrExecute(ctx, key, req, fn)
 	})
 
 	if err != nil {
@@ -65,12 +100,24 @@ func (m *Manager) Get(ctx context.Context, req CacheableRequest, fn func() (*typ
 }
 
 // getOrExecute attempts to get from cache or executes the function
-func (m *Manager) getOrExecute(ctx context.Context, key string, fn func() (*types.ChatResponse, error)) (*types.ChatResponse, error) {
+func (m *Manager) getOrExecute(ctx context.Context, key string, req CacheableRequest, fn func() (*types.ChatResponse, error)) (*types.ChatResponse, error) {
 	// Try to get from cache first
+	start := time.Now()
 	cached, err := m.getFromCache(ctx, key)
+	getLatency := time.Since(start)
+
 	if err == nil && cached != nil {
+		// Cache hit
 		atomic.AddInt64(&m.metrics.Hits, 1)
 		m.updateHitRatio()
+
+		if m.monitor.IsEnabled() {
+			// Estimate sizes for monitoring
+			keySize := len(key)
+			valueSize := m.estimateResponseSize(cached.Response)
+			m.monitor.RecordHit(getLatency, keySize, valueSize)
+		}
+
 		return cached.Response, nil
 	}
 
@@ -78,13 +125,26 @@ func (m *Manager) getOrExecute(ctx context.Context, key string, fn func() (*type
 	atomic.AddInt64(&m.metrics.Misses, 1)
 	m.updateHitRatio()
 
+	if m.monitor.IsEnabled() {
+		keySize := len(key)
+		m.monitor.RecordMiss(getLatency, keySize)
+	}
+
 	response, err := fn()
 	if err != nil {
 		return nil, err
 	}
 
 	// Store in cache (synchronous for consistency)
+	setStart := time.Now()
 	m.setInCache(context.Background(), key, response)
+	setLatency := time.Since(setStart)
+
+	if m.monitor.IsEnabled() {
+		keySize := len(key)
+		valueSize := m.estimateResponseSize(response)
+		m.monitor.RecordSet(setLatency, keySize, valueSize)
+	}
 
 	return response, nil
 }
@@ -222,4 +282,73 @@ func DefaultConfig() CacheConfig {
 		MaxValueSize: 1024 * 1024, // 1MB
 		Enabled:      true,
 	}
+}
+
+// GetPerformanceMetrics returns detailed performance metrics
+func (m *Manager) GetPerformanceMetrics() DetailedMetrics {
+	if m.monitor == nil {
+		return DetailedMetrics{}
+	}
+	return m.monitor.GetMetrics()
+}
+
+// GetOptOutChecker returns the opt-out checker for configuration
+func (m *Manager) GetOptOutChecker() *OptOutChecker {
+	return m.optOutChecker
+}
+
+// SetMonitoringEnabled enables or disables performance monitoring
+func (m *Manager) SetMonitoringEnabled(enabled bool) {
+	if m.monitor != nil {
+		m.monitor.SetEnabled(enabled)
+	}
+}
+
+// IsMonitoringEnabled returns whether performance monitoring is enabled
+func (m *Manager) IsMonitoringEnabled() bool {
+	if m.monitor == nil {
+		return false
+	}
+	return m.monitor.IsEnabled()
+}
+
+// ResetMetrics clears all performance metrics
+func (m *Manager) ResetMetrics() {
+	if m.monitor != nil {
+		m.monitor.Reset()
+	}
+
+	m.metricsMux.Lock()
+	defer m.metricsMux.Unlock()
+	m.metrics = &CacheMetrics{LastUpdated: time.Now()}
+}
+
+// estimateResponseSize estimates the size of a response for monitoring
+func (m *Manager) estimateResponseSize(response *types.ChatResponse) int {
+	if response == nil {
+		return 0
+	}
+
+	size := 0
+
+	// Estimate based on string fields
+	size += len(response.ID)
+	size += len(response.Model)
+
+	// Estimate message content size
+	for _, msg := range response.Messages {
+		size += len(string(msg.Role))
+		for _, content := range msg.Content {
+			if content.Type == "text" {
+				if text, ok := content.Data.(string); ok {
+					size += len(text)
+				}
+			}
+		}
+	}
+
+	// Add some overhead for JSON structure and other fields
+	size += 200
+
+	return size
 }
