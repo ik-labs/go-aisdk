@@ -199,22 +199,22 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Write tests for cache behavior and concurrent access patterns
     - _Requirements: 9.4, 9.5_
 
-- [ ] 10. Observability and Metrics
-  - [ ] 10.1 Implement Prometheus metrics collection
+- [x] 10. Observability and Metrics
+  - [x] 10.1 Implement Prometheus metrics collection
     - Create metrics for requests, errors, latency, tokens, cost, cache hits
     - Add active streams and queue depth gauges for operational monitoring
     - Implement proper metric labeling with provider, model, route, tenant
     - Build /metrics endpoint with Prometheus format export
     - _Requirements: 6.1, 6.2_
 
-  - [ ] 10.2 Add OpenTelemetry tracing integration
+  - [x] 10.2 Add OpenTelemetry tracing integration
     - Implement distributed tracing with request_id and route_id on all spans
     - Create spans for route_decision, provider_call, tool_dispatch operations
     - Add trace context propagation through the entire request pipeline
     - Build trace export configuration for various backends
     - _Requirements: 6.3_
 
-  - [ ] 10.3 Create structured logging with security controls
+  - [x] 10.3 Create structured logging with security controls
     - Implement JSON structured logging with consistent field naming
     - Add automatic PII redaction for Bearer tokens, emails, and sensitive patterns
     - Create capability downgrade logging with clear reasoning
