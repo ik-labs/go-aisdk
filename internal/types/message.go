@@ -50,20 +50,21 @@ type Message struct {
 
 // RequestMetadata holds request-level metadata
 type RequestMetadata struct {
-	RequestID    string            `json:"request_id,omitempty"`
-	TenantID     string            `json:"tenant_id,omitempty"`
-	UserID       string            `json:"user_id,omitempty"`
-	Tags         map[string]string `json:"tags,omitempty"`
-	IdempotencyKey string          `json:"idempotency_key,omitempty"`
+	RequestID      string            `json:"request_id,omitempty"`
+	TenantID       string            `json:"tenant_id,omitempty"`
+	UserID         string            `json:"user_id,omitempty"`
+	Tags           map[string]string `json:"tags,omitempty"`
+	IdempotencyKey string            `json:"idempotency_key,omitempty"`
 }
 
 // ResponseMetadata holds response-level metadata
 type ResponseMetadata struct {
-	RequestID     string        `json:"request_id"`
-	RouteID       string        `json:"route_id,omitempty"`
-	Provider      string        `json:"provider"`
-	Model         string        `json:"model"`
+	RequestID      string        `json:"request_id"`
+	RouteID        string        `json:"route_id,omitempty"`
+	Provider       string        `json:"provider"`
+	Model          string        `json:"model"`
+	TenantID       string        `json:"tenant_id,omitempty"`
 	ProcessingTime time.Duration `json:"processing_time"`
 	FirstTokenTime time.Duration `json:"first_token_time,omitempty"`
-	Cached        bool          `json:"cached,omitempty"`
+	Cached         bool          `json:"cached,omitempty"`
 }

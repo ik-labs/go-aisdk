@@ -221,15 +221,15 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Build log level configuration and runtime adjustment
     - _Requirements: 6.5, 6.6, 15.1_
 
-- [ ] 11. Security and Privacy Controls
-  - [ ] 11.1 Implement comprehensive secret management
+- [x] 11. Security and Privacy Controls
+  - [x] 11.1 Implement comprehensive secret management
     - Create secure configuration loading via environment variables
     - Add per-tenant key vault support for provider credentials
     - Implement hot-reload for pricing tables and routing policies
     - Build secret redaction in all logging and error messages
     - _Requirements: 10.1, 10.2, 10.4, 15.1_
 
-  - [ ] 11.2 Add privacy protection and data handling
+  - [x] 11.2 Add privacy protection and data handling
     - Implement automatic PII pattern detection and redaction
     - Create optional encryption-at-rest for cached responses
     - Add prompt body logging controls (hash + metadata by default)

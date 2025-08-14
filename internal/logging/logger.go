@@ -9,15 +9,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/example/go-ai-sdk/internal/config"
+	"github.com/example/go-ai-sdk/internal/privacy"
 	"github.com/example/go-ai-sdk/internal/types"
 )
 
 // Logger provides structured logging with PII redaction
 type Logger struct {
-	slog        *slog.Logger
-	redactPII   bool
-	logPrompts  bool
-	piiPatterns []*regexp.Regexp
+	slog           *slog.Logger
+	redactPII      bool
+	logPrompts     bool
+	piiPatterns    []*regexp.Regexp
+	privacyManager *privacy.PrivacyManager
+	secretManager  *config.SecretManager
 }
 
 // Config holds logger configuration
@@ -51,6 +55,28 @@ func NewLogger(config *Config, handler slog.Handler) *Logger {
 	// Compile PII patterns
 	logger.compilePIIPatterns()
 
+	return logger
+}
+
+// NewLoggerWithPrivacy creates a new structured logger with privacy manager integration
+func NewLoggerWithPrivacy(config *Config, handler slog.Handler, privacyManager *privacy.PrivacyManager) *Logger {
+	logger := NewLogger(config, handler)
+	logger.privacyManager = privacyManager
+	return logger
+}
+
+// NewLoggerWithSecrets creates a new structured logger with secret manager integration
+func NewLoggerWithSecrets(config *Config, handler slog.Handler, secretManager *config.SecretManager) *Logger {
+	logger := NewLogger(config, handler)
+	logger.secretManager = secretManager
+	return logger
+}
+
+// NewLoggerWithPrivacyAndSecrets creates a new structured logger with both privacy and secret manager integration
+func NewLoggerWithPrivacyAndSecrets(config *Config, handler slog.Handler, privacyManager *privacy.PrivacyManager, secretManager *config.SecretManager) *Logger {
+	logger := NewLogger(config, handler)
+	logger.privacyManager = privacyManager
+	logger.secretManager = secretManager
 	return logger
 }
 
@@ -88,6 +114,12 @@ func (l *Logger) redactText(text string) string {
 		return text
 	}
 
+	// Use secret manager if available for more sophisticated redaction
+	if l.secretManager != nil {
+		return l.secretManager.RedactSecrets(text)
+	}
+
+	// Fallback to pattern-based redaction
 	result := text
 	for i, pattern := range l.piiPatterns {
 		if i == len(l.piiPatterns)-1 { // Last pattern (key=value) with capture groups
@@ -119,23 +151,56 @@ func (l *Logger) LogRequest(ctx context.Context, req *types.ChatRequest, tenantI
 		"temperature", req.Temperature,
 	}
 
-	// Add prompt hash for audit trail
+	// Process prompt data through privacy manager if available
 	if len(req.Messages) > 0 {
-		var promptBuilder strings.Builder
-		for _, msg := range req.Messages {
-			for _, content := range msg.Content {
-				if str, ok := content.Data.(string); ok {
-					promptBuilder.WriteString(str)
+		if l.privacyManager != nil {
+			// Use privacy manager for comprehensive processing
+			processed, err := l.privacyManager.ProcessPromptData(ctx, req, tenantID)
+			if err != nil {
+				l.slog.ErrorContext(ctx, "Failed to process prompt data for privacy", "error", err)
+				// Fallback to basic hash
+				var promptBuilder strings.Builder
+				for _, msg := range req.Messages {
+					for _, content := range msg.Content {
+						if str, ok := content.Data.(string); ok {
+							promptBuilder.WriteString(str)
+						}
+					}
+				}
+				promptHash := l.hashContent(promptBuilder.String())
+				fields = append(fields, "prompt_hash", promptHash)
+			} else {
+				fields = append(fields, "prompt_hash", processed.ContentHash)
+				fields = append(fields, "prompt_size", processed.OriginalSize)
+
+				if processed.PIIDetected {
+					fields = append(fields, "pii_detected", true)
+					fields = append(fields, "pii_types", processed.PIITypes)
+				}
+
+				// Add loggable content based on privacy settings
+				if processed.LoggableContent != "" {
+					fields = append(fields, "prompt_content", processed.LoggableContent)
 				}
 			}
-		}
-		promptHash := l.hashContent(promptBuilder.String())
-		fields = append(fields, "prompt_hash", promptHash)
+		} else {
+			// Fallback to basic processing
+			var promptBuilder strings.Builder
+			for _, msg := range req.Messages {
+				for _, content := range msg.Content {
+					if str, ok := content.Data.(string); ok {
+						promptBuilder.WriteString(str)
+					}
+				}
+			}
+			promptHash := l.hashContent(promptBuilder.String())
+			fields = append(fields, "prompt_hash", promptHash)
 
-		// Log actual prompts only if enabled
-		if l.logPrompts {
-			redactedPrompt := l.redactText(promptBuilder.String())
-			fields = append(fields, "prompt_content", redactedPrompt)
+			// Log actual prompts only if enabled
+			if l.logPrompts {
+				redactedPrompt := l.redactText(promptBuilder.String())
+				fields = append(fields, "prompt_content", redactedPrompt)
+			}
 		}
 	}
 
@@ -322,20 +387,24 @@ func (l *Logger) LogMetrics(ctx context.Context, metrics map[string]interface{})
 // WithFields returns a logger with additional fields
 func (l *Logger) WithFields(fields ...interface{}) *Logger {
 	return &Logger{
-		slog:        l.slog.With(fields...),
-		redactPII:   l.redactPII,
-		logPrompts:  l.logPrompts,
-		piiPatterns: l.piiPatterns,
+		slog:           l.slog.With(fields...),
+		redactPII:      l.redactPII,
+		logPrompts:     l.logPrompts,
+		piiPatterns:    l.piiPatterns,
+		privacyManager: l.privacyManager,
+		secretManager:  l.secretManager,
 	}
 }
 
 // WithContext returns a logger with context
 func (l *Logger) WithContext(ctx context.Context) *Logger {
 	return &Logger{
-		slog:        l.slog.With(),
-		redactPII:   l.redactPII,
-		logPrompts:  l.logPrompts,
-		piiPatterns: l.piiPatterns,
+		slog:           l.slog.With(),
+		redactPII:      l.redactPII,
+		logPrompts:     l.logPrompts,
+		piiPatterns:    l.piiPatterns,
+		privacyManager: l.privacyManager,
+		secretManager:  l.secretManager,
 	}
 }
 
