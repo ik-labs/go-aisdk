@@ -22,6 +22,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/example/go-ai-sdk/internal/provider"
 	"github.com/example/go-ai-sdk/internal/provider/openai"
 	"github.com/example/go-ai-sdk/internal/tools"
 	"github.com/example/go-ai-sdk/internal/types"
@@ -36,7 +37,9 @@ func main() {
 	}
 
 	// Create provider
-	provider := openai.NewProvider(apiKey)
+	provider := openai.NewAdapter(openai.Config{
+		APIKey: apiKey,
+	})
 
 	// Create and register tools
 	registry := tools.NewRegistry()
@@ -55,7 +58,7 @@ func main() {
 }
 
 // toolConversationExample demonstrates a conversation that uses multiple tools
-func toolConversationExample(provider types.Provider, registry *tools.Registry) error {
+func toolConversationExample(provider provider.Provider, registry *tools.Registry) error {
 	ctx := context.Background()
 
 	// Start a conversation that will require tool usage
@@ -74,7 +77,7 @@ func toolConversationExample(provider types.Provider, registry *tools.Registry) 
 		Model:       "gpt-4",
 		MaxTokens:   500,
 		Temperature: 0.7,
-		Tools:       registry.GetToolDefinitions(),
+		Tools:       registry.GetDefinitions(),
 		Stream:      true,
 	}
 
@@ -107,7 +110,8 @@ func toolConversationExample(provider types.Provider, registry *tools.Registry) 
 				fmt.Printf("\n   Arguments: %v", toolCallData.Args)
 
 				// Execute the tool
-				result, err := registry.Execute(ctx, toolCallData.Name, toolCallData.Args)
+				argsBytes, _ := json.Marshal(toolCallData.Args)
+				result, err := registry.Execute(ctx, toolCallData.Name, argsBytes)
 				if err != nil {
 					fmt.Printf("\n   ❌ Tool execution failed: %v", err)
 					continue
@@ -119,7 +123,7 @@ func toolConversationExample(provider types.Provider, registry *tools.Registry) 
 				toolCalls = append(toolCalls, types.ToolCall{
 					ID:        toolCallData.ID,
 					Name:      toolCallData.Name,
-					Arguments: toolCallData.Args,
+					Arguments: argsBytes,
 				})
 			}
 
@@ -190,7 +194,11 @@ func (w *WeatherTool) Description() string {
 }
 
 func (w *WeatherTool) Schema() *jsonschema.Schema {
-	return tools.GenerateSchema[WeatherArgs]()
+	reflector := &jsonschema.Reflector{
+		AllowAdditionalProperties:  false,
+		RequiredFromJSONSchemaTags: true,
+	}
+	return reflector.Reflect(WeatherArgs{})
 }
 
 func (w *WeatherTool) Execute(ctx context.Context, args json.RawMessage) (interface{}, error) {
@@ -234,7 +242,11 @@ func (c *CalculatorTool) Description() string {
 }
 
 func (c *CalculatorTool) Schema() *jsonschema.Schema {
-	return tools.GenerateSchema[CalculatorArgs]()
+	reflector := &jsonschema.Reflector{
+		AllowAdditionalProperties:  false,
+		RequiredFromJSONSchemaTags: true,
+	}
+	return reflector.Reflect(CalculatorArgs{})
 }
 
 func (c *CalculatorTool) Execute(ctx context.Context, args json.RawMessage) (interface{}, error) {
@@ -292,7 +304,11 @@ func (t *TimezoneTool) Description() string {
 }
 
 func (t *TimezoneTool) Schema() *jsonschema.Schema {
-	return tools.GenerateSchema[TimezoneArgs]()
+	reflector := &jsonschema.Reflector{
+		AllowAdditionalProperties:  false,
+		RequiredFromJSONSchemaTags: true,
+	}
+	return reflector.Reflect(TimezoneArgs{})
 }
 
 func (t *TimezoneTool) Execute(ctx context.Context, args json.RawMessage) (interface{}, error) {

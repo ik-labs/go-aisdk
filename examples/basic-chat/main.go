@@ -18,6 +18,7 @@ import (
 	"log"
 	"os"
 
+	"github.com/example/go-ai-sdk/internal/provider"
 	"github.com/example/go-ai-sdk/internal/provider/openai"
 	"github.com/example/go-ai-sdk/internal/types"
 )
@@ -30,7 +31,9 @@ func main() {
 	}
 
 	// Create OpenAI provider
-	provider := openai.NewProvider(apiKey)
+	provider := openai.NewAdapter(openai.Config{
+		APIKey: apiKey,
+	})
 
 	// Example 1: Non-streaming chat
 	fmt.Println("=== Non-streaming Chat Example ===")
@@ -46,7 +49,7 @@ func main() {
 }
 
 // nonStreamingExample demonstrates basic non-streaming chat completion
-func nonStreamingExample(provider types.Provider) error {
+func nonStreamingExample(provider provider.Provider) error {
 	ctx := context.Background()
 
 	// Create chat request
@@ -83,7 +86,7 @@ func nonStreamingExample(provider types.Provider) error {
 }
 
 // streamingExample demonstrates streaming chat completion
-func streamingExample(provider types.Provider) error {
+func streamingExample(provider provider.Provider) error {
 	ctx := context.Background()
 
 	// Create streaming request

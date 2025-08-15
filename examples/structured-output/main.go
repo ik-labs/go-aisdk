@@ -18,6 +18,7 @@ import (
 	"log"
 	"os"
 
+	"github.com/example/go-ai-sdk/internal/provider"
 	"github.com/example/go-ai-sdk/internal/provider/openai"
 	"github.com/example/go-ai-sdk/internal/structured"
 	"github.com/example/go-ai-sdk/internal/types"
@@ -31,7 +32,9 @@ func main() {
 	}
 
 	// Create provider
-	provider := openai.NewProvider(apiKey)
+	provider := openai.NewAdapter(openai.Config{
+		APIKey: apiKey,
+	})
 
 	fmt.Println("=== Structured Output Examples ===")
 
@@ -72,13 +75,14 @@ type Person struct {
 }
 
 // personProfileExample demonstrates generating a structured person profile
-func personProfileExample(provider types.Provider) error {
+func personProfileExample(provider provider.Provider) error {
 	ctx := context.Background()
 
 	// Create structured output validator
-	validator := structured.New[Person](structured.Config{
-		Strict: true, // Enforce strict JSON mode
-	})
+	validator, err := structured.NewStructuredOutput[Person](structured.ValidationModeStrict)
+	if err != nil {
+		return fmt.Errorf("failed to create validator: %w", err)
+	}
 
 	// Create request with structured output
 	request := types.ChatRequest{
@@ -94,7 +98,7 @@ func personProfileExample(provider types.Provider) error {
 		JSONMode: true,
 		ResponseFormat: map[string]interface{}{
 			"type":   "json_object",
-			"schema": validator.Schema(),
+			"schema": validator.GetSchema(),
 		},
 		MaxTokens:   300,
 		Temperature: 0.7,
@@ -107,9 +111,10 @@ func personProfileExample(provider types.Provider) error {
 	}
 
 	// Validate and parse structured output
-	person, err := validator.Validate(response.Messages[0].Content[0].Data.(string))
-	if err != nil {
-		return fmt.Errorf("validation failed: %w", err)
+	responseText := response.Messages[0].Content[0].Data.(string)
+	person, validationResult := validator.Validate([]byte(responseText))
+	if !validationResult.Valid {
+		return fmt.Errorf("validation failed: %v", validationResult.Errors)
 	}
 
 	// Display results
@@ -146,13 +151,14 @@ type Ingredient struct {
 }
 
 // recipeGenerationExample demonstrates generating a structured recipe
-func recipeGenerationExample(provider types.Provider) error {
+func recipeGenerationExample(provider provider.Provider) error {
 	ctx := context.Background()
 
 	// Create structured output validator
-	validator := structured.New[Recipe](structured.Config{
-		Strict: true,
-	})
+	validator, err := structured.NewStructuredOutput[Recipe](structured.ValidationModeStrict)
+	if err != nil {
+		return fmt.Errorf("failed to create validator: %w", err)
+	}
 
 	// Create request
 	request := types.ChatRequest{
@@ -168,7 +174,7 @@ func recipeGenerationExample(provider types.Provider) error {
 		JSONMode: true,
 		ResponseFormat: map[string]interface{}{
 			"type":   "json_object",
-			"schema": validator.Schema(),
+			"schema": validator.GetSchema(),
 		},
 		MaxTokens:   500,
 		Temperature: 0.8,
@@ -181,9 +187,10 @@ func recipeGenerationExample(provider types.Provider) error {
 	}
 
 	// Validate and parse
-	recipe, err := validator.Validate(response.Messages[0].Content[0].Data.(string))
-	if err != nil {
-		return fmt.Errorf("validation failed: %w", err)
+	responseText := response.Messages[0].Content[0].Data.(string)
+	recipe, validationResult := validator.Validate([]byte(responseText))
+	if !validationResult.Valid {
+		return fmt.Errorf("validation failed: %v", validationResult.Errors)
 	}
 
 	// Display results
@@ -247,13 +254,14 @@ type Trend struct {
 }
 
 // dataAnalysisExample demonstrates generating structured data analysis
-func dataAnalysisExample(provider types.Provider) error {
+func dataAnalysisExample(provider provider.Provider) error {
 	ctx := context.Background()
 
 	// Create structured output validator
-	validator := structured.New[DataAnalysis](structured.Config{
-		Strict: true,
-	})
+	validator, err := structured.NewStructuredOutput[DataAnalysis](structured.ValidationModeStrict)
+	if err != nil {
+		return fmt.Errorf("failed to create validator: %w", err)
+	}
 
 	// Create request
 	request := types.ChatRequest{
@@ -269,7 +277,7 @@ func dataAnalysisExample(provider types.Provider) error {
 		JSONMode: true,
 		ResponseFormat: map[string]interface{}{
 			"type":   "json_object",
-			"schema": validator.Schema(),
+			"schema": validator.GetSchema(),
 		},
 		MaxTokens:   600,
 		Temperature: 0.3, // Lower temperature for more consistent analysis
@@ -282,9 +290,10 @@ func dataAnalysisExample(provider types.Provider) error {
 	}
 
 	// Validate and parse
-	analysis, err := validator.Validate(response.Messages[0].Content[0].Data.(string))
-	if err != nil {
-		return fmt.Errorf("validation failed: %w", err)
+	responseText := response.Messages[0].Content[0].Data.(string)
+	analysis, validationResult := validator.Validate([]byte(responseText))
+	if !validationResult.Valid {
+		return fmt.Errorf("validation failed: %v", validationResult.Errors)
 	}
 
 	// Display results
@@ -323,13 +332,14 @@ func dataAnalysisExample(provider types.Provider) error {
 }
 
 // validationFailureExample demonstrates handling validation failures
-func validationFailureExample(provider types.Provider) error {
+func validationFailureExample(provider provider.Provider) error {
 	ctx := context.Background()
 
 	// Create a validator with strict requirements
-	validator := structured.New[Person](structured.Config{
-		Strict: true,
-	})
+	validator, err := structured.NewStructuredOutput[Person](structured.ValidationModeStrict)
+	if err != nil {
+		return fmt.Errorf("failed to create validator: %w", err)
+	}
 
 	// Create a request that might produce invalid output
 	request := types.ChatRequest{
@@ -345,7 +355,7 @@ func validationFailureExample(provider types.Provider) error {
 		JSONMode: true,
 		ResponseFormat: map[string]interface{}{
 			"type":   "json_object",
-			"schema": validator.Schema(),
+			"schema": validator.GetSchema(),
 		},
 		MaxTokens:   200,
 		Temperature: 1.0, // Higher temperature for more variability
@@ -362,25 +372,26 @@ func validationFailureExample(provider types.Provider) error {
 		}
 
 		// Try to validate
-		person, err := validator.Validate(response.Messages[0].Content[0].Data.(string))
-		if err != nil {
-			fmt.Printf("    ❌ Validation failed: %v\n", err)
+		responseText := response.Messages[0].Content[0].Data.(string)
+		person, validationResult := validator.Validate([]byte(responseText))
+		if !validationResult.Valid {
+			fmt.Printf("    ❌ Validation failed: %v\n", validationResult.Errors)
 
 			// Show the raw response for debugging
-			fmt.Printf("    Raw response: %s\n", response.Messages[0].Content[0].Data)
+			fmt.Printf("    Raw response: %s\n", responseText)
 
 			if attempt < maxRetries {
 				// Add a system message to guide the model
 				request.Messages = append(request.Messages, types.Message{
 					Role: types.RoleSystem,
 					Content: []types.Content{
-						{Type: "text", Data: fmt.Sprintf("The previous response failed validation: %v. Please ensure all fields match the required types and constraints.", err)},
+						{Type: "text", Data: fmt.Sprintf("The previous response failed validation: %v. Please ensure all fields match the required types and constraints.", validationResult.Errors)},
 					},
 				})
 				continue
 			}
 
-			return fmt.Errorf("validation failed after %d attempts: %w", maxRetries, err)
+			return fmt.Errorf("validation failed after %d attempts: %v", maxRetries, validationResult.Errors)
 		}
 
 		// Success!
