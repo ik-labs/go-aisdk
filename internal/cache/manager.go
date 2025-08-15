@@ -100,7 +100,7 @@ func (m *Manager) GetWithOptOut(ctx context.Context, req CacheableRequest, fn fu
 }
 
 // getOrExecute attempts to get from cache or executes the function
-func (m *Manager) getOrExecute(ctx context.Context, key string, req CacheableRequest, fn func() (*types.ChatResponse, error)) (*types.ChatResponse, error) {
+func (m *Manager) getOrExecute(ctx context.Context, key string, _ CacheableRequest, fn func() (*types.ChatResponse, error)) (*types.ChatResponse, error) {
 	// Try to get from cache first
 	start := time.Now()
 	cached, err := m.getFromCache(ctx, key)

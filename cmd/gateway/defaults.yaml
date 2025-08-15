@@ -1,0 +1,82 @@
+# Default configuration for Go AI SDK Gateway
+server:
+  port: 8080
+  timeout: 30s
+  max_request_size: 262144  # 256KB
+  max_response_size: 1048576  # 1MB
+  sse_heartbeat_interval: 20s
+  idle_timeout: 120s
+
+# Default routing policies
+routing:
+  default_policy: "balanced"
+  policies:
+    balanced:
+      models:
+        - "openai:gpt-4o-mini"
+        - "anthropic:claude-3-haiku"
+      budget_usd: 10.0
+      max_latency_ms: 1500
+      fallback_on:
+        - "rate_limited"
+        - "provider_unavailable"
+        - "timeout"
+      retry:
+        max_attempts: 3
+        base_delay: 1s
+        max_delay: 10s
+        jitter_percent: 0.1
+    
+    cost_optimized:
+      models:
+        - "openai:gpt-4o-mini"
+        - "anthropic:claude-3-haiku"
+      budget_usd: 1.0
+      max_latency_ms: 3000
+      fallback_on:
+        - "rate_limited"
+        - "provider_unavailable"
+        - "timeout"
+        - "budget_exceeded"
+      retry:
+        max_attempts: 2
+        base_delay: 2s
+        max_delay: 8s
+        jitter_percent: 0.2
+
+# Rate limiting defaults
+rate_limiting:
+  default_concurrent_streams: 200
+  default_daily_quota: 10000
+  burst_size: 10
+
+# Caching configuration
+cache:
+  enabled: true
+  ttl: 3600s  # 1 hour
+  max_size: 1000
+  backend: "memory"  # memory or redis
+
+# Observability
+observability:
+  metrics:
+    enabled: true
+    path: "/metrics"
+  tracing:
+    enabled: false
+    endpoint: ""
+  logging:
+    level: "info"
+    format: "json"
+    redact_pii: true
+    log_prompts: false  # Only log hash + metadata by default
+
+# Security
+security:
+  hmac:
+    clock_skew_tolerance: 120s  # ±2 minutes
+  jwt:
+    expiration: 600s  # 10 minutes
+  cors:
+    enabled: false
+    allowed_origins: []

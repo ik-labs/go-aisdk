@@ -9,7 +9,6 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/example/go-ai-sdk/internal/cache"
 	"github.com/example/go-ai-sdk/internal/streaming"
 )
 
@@ -58,12 +57,11 @@ type CORSConfig struct {
 
 // CacheConfig holds caching configuration
 type CacheConfig struct {
-	Enabled      bool               `yaml:"enabled" json:"enabled"`
-	Backend      string             `yaml:"backend" json:"backend"` // "memory" or "redis"
-	TTL          time.Duration      `yaml:"ttl" json:"ttl"`
-	MaxSize      int                `yaml:"max_size" json:"max_size"`
-	RedisConfig  cache.RedisConfig  `yaml:"redis" json:"redis"`
-	MemoryConfig cache.MemoryConfig `yaml:"memory" json:"memory"`
+	Enabled  bool          `yaml:"enabled" json:"enabled"`
+	Backend  string        `yaml:"backend" json:"backend"` // "memory" or "redis"
+	TTL      time.Duration `yaml:"ttl" json:"ttl"`
+	MaxSize  int           `yaml:"max_size" json:"max_size"`
+	RedisURL string        `yaml:"redis_url" json:"redis_url"`
 }
 
 // RateLimitConfig holds rate limiting configuration
@@ -160,12 +158,11 @@ func DefaultConfig() *Config {
 		},
 
 		Cache: CacheConfig{
-			Enabled:      true,
-			Backend:      "memory",
-			TTL:          1 * time.Hour,
-			MaxSize:      1000,
-			RedisConfig:  cache.DefaultRedisConfig(),
-			MemoryConfig: cache.DefaultMemoryConfig(),
+			Enabled:  true,
+			Backend:  "memory",
+			TTL:      1 * time.Hour,
+			MaxSize:  1000,
+			RedisURL: "",
 		},
 
 		RateLimit: RateLimitConfig{
@@ -346,7 +343,7 @@ func (c *Config) LoadFromEnvironment() error {
 	}
 
 	if redisURL := os.Getenv("REDIS_URL"); redisURL != "" {
-		c.Cache.RedisConfig.URL = redisURL
+		c.Cache.RedisURL = redisURL
 	}
 
 	// Rate limiting configuration

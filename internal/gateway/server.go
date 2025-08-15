@@ -33,64 +33,6 @@ type Server struct {
 	shutdownTimeout time.Duration
 }
 
-// Config holds the gateway server configuration
-type Config struct {
-	Port              string                        `yaml:"port" json:"port"`
-	ReadTimeout       time.Duration                 `yaml:"read_timeout" json:"read_timeout"`
-	WriteTimeout      time.Duration                 `yaml:"write_timeout" json:"write_timeout"`
-	IdleTimeout       time.Duration                 `yaml:"idle_timeout" json:"idle_timeout"`
-	ShutdownTimeout   time.Duration                 `yaml:"shutdown_timeout" json:"shutdown_timeout"`
-	MaxRequestSize    int64                         `yaml:"max_request_size" json:"max_request_size"`
-	HeartbeatInterval time.Duration                 `yaml:"heartbeat_interval" json:"heartbeat_interval"`
-	StreamConfig      streaming.StreamManagerConfig `yaml:"stream_config" json:"stream_config"`
-	CORS              CORSConfig                    `yaml:"cors" json:"cors"`
-	Auth              AuthConfig                    `yaml:"auth" json:"auth"`
-}
-
-// AuthConfig holds authentication configuration
-type AuthConfig struct {
-	HMACSecretKey string `yaml:"hmac_secret_key" json:"hmac_secret_key"`
-	JWTSecretKey  string `yaml:"jwt_secret_key" json:"jwt_secret_key"`
-	Enabled       bool   `yaml:"enabled" json:"enabled"`
-}
-
-// CORSConfig holds CORS configuration
-type CORSConfig struct {
-	Enabled          bool     `yaml:"enabled" json:"enabled"`
-	AllowOrigins     []string `yaml:"allow_origins" json:"allow_origins"`
-	AllowHeaders     []string `yaml:"allow_headers" json:"allow_headers"`
-	AllowMethods     []string `yaml:"allow_methods" json:"allow_methods"`
-	AllowCredentials bool     `yaml:"allow_credentials" json:"allow_credentials"`
-	MaxAge           int      `yaml:"max_age" json:"max_age"` // Preflight cache duration in seconds
-}
-
-// DefaultConfig returns default server configuration
-func DefaultConfig() *Config {
-	return &Config{
-		Port:              "8080",
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       120 * time.Second,
-		ShutdownTimeout:   30 * time.Second,
-		MaxRequestSize:    256 * 1024, // 256KB
-		HeartbeatInterval: 20 * time.Second,
-		StreamConfig:      streaming.DefaultStreamManagerConfig(),
-		CORS: CORSConfig{
-			Enabled:          false,      // Disabled by default for security
-			AllowOrigins:     []string{}, // Empty allowlist - must be explicitly configured
-			AllowHeaders:     []string{"Content-Type", "Authorization", "X-Request-ID", "X-Idempotency-Key", "X-Timestamp", "X-Event-Stream-Version"},
-			AllowMethods:     []string{"GET", "POST", "OPTIONS"},
-			AllowCredentials: true,  // Required for JWT authentication from browsers
-			MaxAge:           86400, // 24 hours preflight cache
-		},
-		Auth: AuthConfig{
-			HMACSecretKey: "change-this-hmac-secret-in-production",
-			JWTSecretKey:  "change-this-jwt-secret-in-production",
-			Enabled:       true,
-		},
-	}
-}
-
 // NewServer creates a new gateway server
 func NewServer(config *Config, slogger *slog.Logger) *Server {
 	if config == nil {

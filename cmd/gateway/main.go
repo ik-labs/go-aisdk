@@ -20,11 +20,8 @@ var (
 	buildTime = "unknown"
 
 	// Embedded default configurations
-	//go:embed ../../configs/defaults.yaml
+	//go:embed defaults.yaml
 	defaultConfig []byte
-
-	//go:embed ../../configs/pricing.json
-	defaultPricing []byte
 )
 
 func main() {
