@@ -1,0 +1,52 @@
+# Railway Configuration
+# This file is automatically detected by Railway
+
+[build]
+builder = "NIXPACKS"
+buildCommand = "make build-static"
+
+[deploy]
+startCommand = "./bin/gateway"
+healthcheckPath = "/live"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
+
+# Optional: Custom Nixpacks configuration
+[build.nixpacksConfig]
+providers = ["go"]
+
+# Environment variables (set via Railway CLI or dashboard)
+# railway variables set GATEWAY_HMAC_KEY="your-secure-key"
+# railway variables set GATEWAY_JWT_SECRET="your-secure-key"
+# railway variables set OPENAI_API_KEY="your-openai-key"
+
+# Default environment variables
+[[deploy.environmentVariables]]
+name = "LOG_LEVEL"
+value = "info"
+
+[[deploy.environmentVariables]]
+name = "LOG_FORMAT"
+value = "json"
+
+[[deploy.environmentVariables]]
+name = "METRICS_ENABLED"
+value = "true"
+
+[[deploy.environmentVariables]]
+name = "CACHE_ENABLED"
+value = "true"
+
+[[deploy.environmentVariables]]
+name = "DEFAULT_CONCURRENT_STREAMS"
+value = "200"
+
+[[deploy.environmentVariables]]
+name = "DEFAULT_DAILY_QUOTA"
+value = "10000"
+
+# CORS disabled by default for security
+[[deploy.environmentVariables]]
+name = "CORS_ENABLED"
+value = "false"

@@ -1,0 +1,104 @@
+{
+  "name": "Go AI SDK Gateway",
+  "description": "A unified, streaming-first, multi-provider LLM API gateway built in Go",
+  "repository": "https://github.com/your-username/go-ai-sdk",
+  "logo": "https://your-domain.com/logo.png",
+  "keywords": [
+    "ai",
+    "llm",
+    "openai",
+    "anthropic",
+    "streaming",
+    "gateway",
+    "go"
+  ],
+  "stack": "heroku-22",
+  "buildpacks": [
+    {
+      "url": "heroku/go"
+    }
+  ],
+  "formation": {
+    "web": {
+      "quantity": 1,
+      "size": "basic"
+    }
+  },
+  "env": {
+    "GATEWAY_HMAC_KEY": {
+      "description": "HMAC secret key for server authentication (32+ characters)",
+      "generator": "secret",
+      "required": true
+    },
+    "GATEWAY_JWT_SECRET": {
+      "description": "JWT secret key for browser authentication (32+ characters)",
+      "generator": "secret",
+      "required": true
+    },
+    "OPENAI_API_KEY": {
+      "description": "OpenAI API key (starts with sk-)",
+      "required": false
+    },
+    "ANTHROPIC_API_KEY": {
+      "description": "Anthropic API key (starts with sk-ant-)",
+      "required": false
+    },
+    "COHERE_API_KEY": {
+      "description": "Cohere API key",
+      "required": false
+    },
+    "LOG_LEVEL": {
+      "description": "Logging level",
+      "value": "info",
+      "required": false
+    },
+    "LOG_FORMAT": {
+      "description": "Log format (json or text)",
+      "value": "json",
+      "required": false
+    },
+    "METRICS_ENABLED": {
+      "description": "Enable Prometheus metrics",
+      "value": "true",
+      "required": false
+    },
+    "CACHE_ENABLED": {
+      "description": "Enable response caching",
+      "value": "true",
+      "required": false
+    },
+    "DEFAULT_CONCURRENT_STREAMS": {
+      "description": "Default concurrent streams per tenant",
+      "value": "200",
+      "required": false
+    },
+    "DEFAULT_DAILY_QUOTA": {
+      "description": "Default daily quota per tenant",
+      "value": "10000",
+      "required": false
+    },
+    "CORS_ENABLED": {
+      "description": "Enable CORS for browser clients",
+      "value": "false",
+      "required": false
+    }
+  },
+  "addons": [
+    {
+      "plan": "heroku-redis:mini",
+      "as": "REDIS"
+    }
+  ],
+  "scripts": {
+    "postdeploy": "echo 'Deployment completed successfully'"
+  },
+  "environments": {
+    "test": {
+      "addons": [],
+      "env": {
+        "LOG_LEVEL": "debug",
+        "AUTH_ENABLED": "false"
+      }
+    }
+  }
+}

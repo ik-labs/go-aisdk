@@ -1,1 +1,2 @@
-web: ./bin/gateway
+web: ./gateway
+release: ./gateway --version

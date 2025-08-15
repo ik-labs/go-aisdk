@@ -1,0 +1,281 @@
+# Prometheus Alerting Rules for Go AI SDK Gateway
+# Place this file in your Prometheus configuration directory
+
+groups:
+- name: go-ai-sdk-gateway
+  rules:
+  
+  # ============================================================================
+  # SERVICE AVAILABILITY ALERTS
+  # ============================================================================
+  
+  - alert: GatewayDown
+    expr: up{job="go-ai-sdk-gateway"} == 0
+    for: 1m
+    labels:
+      severity: critical
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "Go AI SDK Gateway is down"
+      description: "Gateway instance {{ $labels.instance }} has been down for more than 1 minute."
+      runbook_url: "https://your-docs.com/runbook#gateway-down"
+  
+  - alert: GatewayHighErrorRate
+    expr: |
+      (
+        rate(llm_errors_total[5m]) / 
+        rate(llm_requests_total[5m])
+      ) > 0.05
+    for: 2m
+    labels:
+      severity: critical
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "High error rate detected"
+      description: "Error rate is {{ $value | humanizePercentage }} for provider {{ $labels.provider }}"
+      runbook_url: "https://your-docs.com/runbook#high-error-rate"
+  
+  - alert: GatewayHighLatency
+    expr: |
+      histogram_quantile(0.95, 
+        rate(llm_latency_seconds_bucket[5m])
+      ) > 2
+    for: 3m
+    labels:
+      severity: warning
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "High response latency detected"
+      description: "95th percentile latency is {{ $value }}s for provider {{ $labels.provider }}"
+      runbook_url: "https://your-docs.com/runbook#high-latency"
+  
+  # ============================================================================
+  # RESOURCE UTILIZATION ALERTS
+  # ============================================================================
+  
+  - alert: GatewayHighCPUUsage
+    expr: |
+      rate(process_cpu_seconds_total{job="go-ai-sdk-gateway"}[5m]) > 0.8
+    for: 5m
+    labels:
+      severity: warning
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "High CPU usage detected"
+      description: "CPU usage is {{ $value | humanizePercentage }} on instance {{ $labels.instance }}"
+      runbook_url: "https://your-docs.com/runbook#high-cpu"
+  
+  - alert: GatewayHighMemoryUsage
+    expr: |
+      (
+        go_memstats_alloc_bytes{job="go-ai-sdk-gateway"} / 
+        go_memstats_sys_bytes{job="go-ai-sdk-gateway"}
+      ) > 0.85
+    for: 5m
+    labels:
+      severity: warning
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "High memory usage detected"
+      description: "Memory usage is {{ $value | humanizePercentage }} on instance {{ $labels.instance }}"
+      runbook_url: "https://your-docs.com/runbook#high-memory"
+  
+  - alert: GatewayTooManyGoroutines
+    expr: go_goroutines{job="go-ai-sdk-gateway"} > 1000
+    for: 5m
+    labels:
+      severity: warning
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "High number of goroutines detected"
+      description: "{{ $value }} goroutines running on instance {{ $labels.instance }}"
+      runbook_url: "https://your-docs.com/runbook#goroutine-leak"
+  
+  # ============================================================================
+  # BUSINESS LOGIC ALERTS
+  # ============================================================================
+  
+  - alert: GatewayLowCacheHitRate
+    expr: |
+      (
+        rate(llm_cache_hits_total[10m]) / 
+        (rate(llm_cache_hits_total[10m]) + rate(llm_cache_misses_total[10m]))
+      ) < 0.3
+    for: 10m
+    labels:
+      severity: warning
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "Low cache hit rate detected"
+      description: "Cache hit rate is {{ $value | humanizePercentage }} for tenant {{ $labels.tenant }}"
+      runbook_url: "https://your-docs.com/runbook#low-cache-hit-rate"
+  
+  - alert: GatewayHighCostRate
+    expr: |
+      rate(llm_cost_usd[1h]) > 10
+    for: 5m
+    labels:
+      severity: warning
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "High cost rate detected"
+      description: "Cost rate is ${{ $value }}/hour for provider {{ $labels.provider }}"
+      runbook_url: "https://your-docs.com/runbook#high-cost"
+  
+  - alert: GatewayTooManyActiveStreams
+    expr: llm_active_streams > 500
+    for: 2m
+    labels:
+      severity: warning
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "High number of active streams"
+      description: "{{ $value }} active streams for tenant {{ $labels.tenant }}"
+      runbook_url: "https://your-docs.com/runbook#too-many-streams"
+  
+  - alert: GatewayQueueDepthHigh
+    expr: queue_depth > 100
+    for: 2m
+    labels:
+      severity: warning
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "High queue depth detected"
+      description: "Queue depth is {{ $value }} requests"
+      runbook_url: "https://your-docs.com/runbook#high-queue-depth"
+  
+  # ============================================================================
+  # PROVIDER-SPECIFIC ALERTS
+  # ============================================================================
+  
+  - alert: ProviderRateLimited
+    expr: |
+      increase(llm_errors_total{code="rate_limited"}[5m]) > 10
+    for: 1m
+    labels:
+      severity: warning
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "Provider rate limiting detected"
+      description: "{{ $value }} rate limit errors from {{ $labels.provider }} in the last 5 minutes"
+      runbook_url: "https://your-docs.com/runbook#provider-rate-limited"
+  
+  - alert: ProviderUnavailable
+    expr: |
+      increase(llm_errors_total{code="provider_unavailable"}[5m]) > 5
+    for: 2m
+    labels:
+      severity: critical
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "Provider unavailable"
+      description: "{{ $value }} provider unavailable errors from {{ $labels.provider }} in the last 5 minutes"
+      runbook_url: "https://your-docs.com/runbook#provider-unavailable"
+  
+  # ============================================================================
+  # AUTHENTICATION & SECURITY ALERTS
+  # ============================================================================
+  
+  - alert: GatewayHighAuthFailures
+    expr: |
+      increase(llm_errors_total{code="auth_failed"}[5m]) > 20
+    for: 2m
+    labels:
+      severity: warning
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "High authentication failure rate"
+      description: "{{ $value }} authentication failures in the last 5 minutes"
+      runbook_url: "https://your-docs.com/runbook#auth-failures"
+  
+  - alert: GatewayPolicyViolations
+    expr: |
+      increase(llm_errors_total{code="policy_violation"}[10m]) > 10
+    for: 2m
+    labels:
+      severity: warning
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "Policy violations detected"
+      description: "{{ $value }} policy violations in the last 10 minutes"
+      runbook_url: "https://your-docs.com/runbook#policy-violations"
+  
+  # ============================================================================
+  # CAPACITY PLANNING ALERTS
+  # ============================================================================
+  
+  - alert: GatewayHighRequestVolume
+    expr: |
+      rate(llm_requests_total[5m]) > 100
+    for: 10m
+    labels:
+      severity: info
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "High request volume detected"
+      description: "Request rate is {{ $value }} requests/second"
+      runbook_url: "https://your-docs.com/runbook#high-volume"
+  
+  - alert: GatewayHighTokenUsage
+    expr: |
+      rate(llm_tokens_total[1h]) > 1000000
+    for: 5m
+    labels:
+      severity: info
+      service: go-ai-sdk-gateway
+    annotations:
+      summary: "High token usage rate"
+      description: "Token usage rate is {{ $value }} tokens/hour for {{ $labels.provider }}"
+      runbook_url: "https://your-docs.com/runbook#high-token-usage"
+
+# ============================================================================
+# ALERTING RULES FOR SPECIFIC ENVIRONMENTS
+# ============================================================================
+
+- name: go-ai-sdk-gateway-production
+  rules:
+  
+  # Production-specific thresholds (stricter)
+  - alert: ProductionGatewayHighLatency
+    expr: |
+      histogram_quantile(0.99, 
+        rate(llm_latency_seconds_bucket{environment="production"}[5m])
+      ) > 3
+    for: 1m
+    labels:
+      severity: critical
+      service: go-ai-sdk-gateway
+      environment: production
+    annotations:
+      summary: "Production: Very high latency detected"
+      description: "99th percentile latency is {{ $value }}s in production"
+      runbook_url: "https://your-docs.com/runbook#production-high-latency"
+  
+  - alert: ProductionGatewayBudgetExceeded
+    expr: |
+      increase(llm_cost_usd{environment="production"}[1h]) > 100
+    for: 0m
+    labels:
+      severity: critical
+      service: go-ai-sdk-gateway
+      environment: production
+    annotations:
+      summary: "Production: Hourly budget exceeded"
+      description: "Hourly cost is ${{ $value }} in production"
+      runbook_url: "https://your-docs.com/runbook#budget-exceeded"
+
+- name: go-ai-sdk-gateway-staging
+  rules:
+  
+  # Staging-specific alerts (more relaxed)
+  - alert: StagingGatewayDown
+    expr: up{job="go-ai-sdk-gateway",environment="staging"} == 0
+    for: 5m
+    labels:
+      severity: warning
+      service: go-ai-sdk-gateway
+      environment: staging
+    annotations:
+      summary: "Staging: Gateway is down"
+      description: "Staging gateway has been down for more than 5 minutes"
+      runbook_url: "https://your-docs.com/runbook#staging-down"

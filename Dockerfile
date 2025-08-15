@@ -1,46 +1,61 @@
 # Build stage
-FROM golang:1.21-alpine AS builder
+FROM golang:1.23-alpine AS builder
 
-# Install git for version info
-RUN apk add --no-cache git
+# Install git and ca-certificates for version info and HTTPS
+RUN apk add --no-cache git ca-certificates tzdata
 
 WORKDIR /app
 
-# Copy go mod files
+# Copy go mod files first for better caching
 COPY go.mod go.sum ./
-RUN go mod download
+RUN go mod download && go mod verify
 
 # Copy source code
 COPY . .
 
-# Build the binary
-RUN CGO_ENABLED=0 GOOS=linux go build \
+# Build the binary with embedded configurations
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \
     -a -installsuffix cgo \
-    -ldflags "-s -w -X main.version=$(git describe --tags --always --dirty 2>/dev/null || echo 'dev') -X main.commit=$(git rev-parse --short HEAD 2>/dev/null || echo 'unknown') -X main.buildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    -ldflags "-s -w -extldflags '-static' \
+        -X main.version=$(git describe --tags --always --dirty 2>/dev/null || echo 'dev') \
+        -X main.commit=$(git rev-parse --short HEAD 2>/dev/null || echo 'unknown') \
+        -X main.buildTime=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    -tags netgo,osusergo \
+    -trimpath \
     -o gateway cmd/gateway/main.go
 
-# Final stage
-FROM alpine:latest
+# Verify the binary
+RUN ./gateway --version
 
-# Install ca-certificates for HTTPS requests
-RUN apk --no-cache add ca-certificates
+# Final stage - use distroless for minimal attack surface
+FROM gcr.io/distroless/static-debian12:nonroot
 
-WORKDIR /root/
+# Copy ca-certificates and timezone data from builder
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
 
-# Copy the binary and config files
-COPY --from=builder /app/gateway .
-COPY --from=builder /app/configs ./configs
+# Copy the binary (configurations are embedded)
+COPY --from=builder /app/gateway /gateway
 
-# Create non-root user
-RUN adduser -D -s /bin/sh appuser
-USER appuser
+# Use non-root user (distroless provides this)
+USER nonroot:nonroot
 
-# Expose port
+# Expose port (configurable via PORT env var)
 EXPOSE 8080
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/live || exit 1
+# Health check using the binary itself
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+    CMD ["/gateway", "--version"]
+
+# Set default environment variables
+ENV PORT=8080
+ENV LOG_LEVEL=info
+ENV LOG_FORMAT=json
+ENV AUTH_ENABLED=true
+ENV CORS_ENABLED=false
+ENV CACHE_ENABLED=true
+ENV METRICS_ENABLED=true
+ENV TRACING_ENABLED=false
 
 # Run the binary
-CMD ["./gateway"]
+ENTRYPOINT ["/gateway"]

@@ -1,0 +1,72 @@
+# Fly.io Configuration
+# Deploy with: flyctl launch
+
+app = "go-ai-sdk-gateway"
+primary_region = "dfw"  # Dallas - change to your preferred region
+
+[build]
+  dockerfile = "Dockerfile"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  # Health checks
+  [[http_service.checks]]
+    interval = "15s"
+    grace_period = "5s"
+    method = "GET"
+    path = "/live"
+    protocol = "http"
+    timeout = "10s"
+    
+  [[http_service.checks]]
+    interval = "30s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/ready"
+    protocol = "http"
+    timeout = "10s"
+
+# VM configuration
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 512
+
+# Environment variables (non-sensitive)
+[env]
+  LOG_LEVEL = "info"
+  LOG_FORMAT = "json"
+  METRICS_ENABLED = "true"
+  CACHE_ENABLED = "true"
+  DEFAULT_CONCURRENT_STREAMS = "200"
+  DEFAULT_DAILY_QUOTA = "10000"
+  CORS_ENABLED = "false"
+
+# Secrets (set with flyctl secrets set)
+# flyctl secrets set GATEWAY_HMAC_KEY="your-secure-key"
+# flyctl secrets set GATEWAY_JWT_SECRET="your-secure-key"
+# flyctl secrets set OPENAI_API_KEY="your-openai-key"
+# flyctl secrets set ANTHROPIC_API_KEY="your-anthropic-key"
+
+# Optional: Multiple regions for global deployment
+# [[vm]]
+#   cpu_kind = "shared"
+#   cpus = 1
+#   memory_mb = 512
+#   region = "lhr"  # London
+
+# Optional: Metrics collection
+# [metrics]
+#   port = 8080
+#   path = "/metrics"
+
+# Optional: Persistent volumes (not needed for stateless gateway)
+# [[mounts]]
+#   source = "data"
+#   destination = "/data"

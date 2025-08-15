@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"flag"
 	"fmt"
 	"log"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/example/go-ai-sdk/internal/config"
 	"github.com/example/go-ai-sdk/internal/gateway"
 )
 
@@ -16,6 +18,13 @@ var (
 	version   = "dev"
 	commit    = "unknown"
 	buildTime = "unknown"
+
+	// Embedded default configurations
+	//go:embed ../../configs/defaults.yaml
+	defaultConfig []byte
+
+	//go:embed ../../configs/pricing.json
+	defaultPricing []byte
 )
 
 func main() {
@@ -46,6 +55,11 @@ func main() {
 
 // runGatewayServer initializes and runs the gateway server
 func runGatewayServer(configFile, port string) error {
+	// Perform startup validation checks
+	if err := config.ValidateStartupChecks(); err != nil {
+		return fmt.Errorf("startup validation failed: %w", err)
+	}
+
 	// Create structured logger with JSON output
 	logLevel := slog.LevelInfo
 	if level := os.Getenv("LOG_LEVEL"); level != "" {
@@ -64,45 +78,68 @@ func runGatewayServer(configFile, port string) error {
 		AddSource: logLevel == slog.LevelDebug, // Add source info for debug level
 	}))
 
-	// Create server configuration
-	config := gateway.DefaultConfig()
+	logger.Info("Starting go-ai-sdk gateway",
+		"version", version,
+		"commit", commit,
+		"build_time", buildTime,
+		"config_embedded", true,
+	)
+
+	// Load configuration with embedded defaults
+	gatewayConfig, err := loadGatewayConfiguration(configFile, logger)
+	if err != nil {
+		return fmt.Errorf("failed to load configuration: %w", err)
+	}
+
+	// Override port if specified
 	if port != "" {
-		config.Port = port
-	}
-
-	// Load configuration from environment variables
-	if hmacKey := os.Getenv("GATEWAY_HMAC_KEY"); hmacKey != "" {
-		config.Auth.HMACSecretKey = hmacKey
-	}
-	if jwtKey := os.Getenv("GATEWAY_JWT_KEY"); jwtKey != "" {
-		config.Auth.JWTSecretKey = jwtKey
-	}
-	if authEnabled := os.Getenv("AUTH_ENABLED"); authEnabled == "false" {
-		config.Auth.Enabled = false
-	}
-	if corsEnabled := os.Getenv("CORS_ENABLED"); corsEnabled == "true" {
-		config.CORS.Enabled = true
-		if origins := os.Getenv("CORS_ORIGINS"); origins != "" {
-			config.CORS.AllowOrigins = strings.Split(origins, ",")
-		}
-	}
-
-	// TODO: Load configuration from file if provided
-	if configFile != "" {
-		logger.Info("Configuration file loading not yet implemented", "file", configFile)
-		// Implementation will be added in future tasks
+		gatewayConfig.Port = port
 	}
 
 	// Create and start the gateway server
-	server := gateway.NewServer(config, logger)
+	server := gateway.NewServer(gatewayConfig, logger)
 
-	logger.Info("Starting gateway server",
-		"version", version,
-		"port", config.Port,
-		"auth_enabled", config.Auth.Enabled,
-		"cors_enabled", config.CORS.Enabled,
+	logger.Info("Gateway server configured",
+		"port", gatewayConfig.Port,
+		"auth_enabled", gatewayConfig.Auth.Enabled,
+		"cors_enabled", gatewayConfig.CORS.Enabled,
+		"cache_enabled", gatewayConfig.Cache.Enabled,
+		"metrics_enabled", gatewayConfig.Observability.Metrics.Enabled,
+		"tracing_enabled", gatewayConfig.Observability.Tracing.Enabled,
 	)
 
 	// Run with graceful shutdown
 	return gateway.RunWithGracefulShutdown(server, logger)
+}
+
+// loadGatewayConfiguration loads configuration from embedded defaults and environment
+func loadGatewayConfiguration(configFile string, logger *slog.Logger) (*gateway.Config, error) {
+	// Start with embedded default configuration
+	config := gateway.DefaultConfig()
+
+	// Load embedded defaults if no config file is provided
+	if configFile == "" {
+		logger.Info("Using embedded default configuration")
+		if err := config.LoadFromYAML(defaultConfig); err != nil {
+			return nil, fmt.Errorf("failed to load embedded defaults: %w", err)
+		}
+	} else {
+		// Load from specified config file
+		logger.Info("Loading configuration from file", "file", configFile)
+		if err := config.LoadFromFile(configFile); err != nil {
+			return nil, fmt.Errorf("failed to load config file: %w", err)
+		}
+	}
+
+	// Override with environment variables
+	if err := config.LoadFromEnvironment(); err != nil {
+		return nil, fmt.Errorf("failed to load environment configuration: %w", err)
+	}
+
+	// Validate final configuration
+	if err := config.Validate(); err != nil {
+		return nil, fmt.Errorf("configuration validation failed: %w", err)
+	}
+
+	return config, nil
 }
