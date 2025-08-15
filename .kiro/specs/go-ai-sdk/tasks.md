@@ -288,15 +288,15 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Create configuration examples for different use cases
     - _Requirements: 6.1, 6.2_
 
-- [ ] 15. Documentation and Examples
-  - [ ] 15.1 Create focused API documentation and compatibility guide
+- [x] 15. Documentation and Examples
+  - [x] 15.1 Create focused API documentation and compatibility guide
     - Write Go package documentation with examples for core server-side capabilities
     - Create HTTP API documentation for gateway endpoints matching familiar patterns
     - Build Vercel AI SDK compatibility table showing feature mapping and status
     - Add migration guide for common patterns and use cases
     - _Requirements: 18.3, 18.4_
 
-  - [ ] 15.2 Build essential example applications
+  - [x] 15.2 Build essential example applications
     - Create three copy-paste examples: basic chat, tools, structured output
     - Build Next.js integration example using the tiny TS client
     - Add gateway deployment example for DigitalOcean/Railway

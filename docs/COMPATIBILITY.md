@@ -18,7 +18,7 @@ The Go AI SDK is designed as a **server-first** alternative to the Vercel AI SDK
 | **Authentication** | API keys in frontend | HMAC (server) + JWT (browser) |
 | **Observability** | Basic logging | Prometheus + OpenTelemetry |
 
-## Feature Mapping
+## Comprehensive Feature Mapping
 
 ### Core Chat Functionality
 
@@ -323,6 +323,54 @@ for event := range stream.Events() {
     }
 }
 ```
+
+## Detailed Feature Compatibility Matrix
+
+### ✅ Available Now (MVP)
+
+| Vercel AI SDK Feature | Go AI SDK Equivalent | Status | Implementation Notes |
+|----------------------|---------------------|--------|---------------------|
+| **Core Functions** | | | |
+| `generateText()` | `provider.Chat()` | ✅ Complete | Non-streaming chat completion |
+| `streamText()` | `provider.Stream()` | ✅ Complete | Token-level streaming with SSE |
+| `generateObject()` | `structured.Validate[T]()` | ✅ Complete | Type-safe JSON with Go generics |
+| `streamObject()` | `structured.ValidateStream[T]()` | ✅ Complete | Streaming structured output |
+| **React Hooks** | | | |
+| `useChat()` | SSE Client + React state | ✅ Basic | Minimal TypeScript client |
+| `useCompletion()` | SSE Client + React state | ✅ Basic | Single completion pattern |
+| `useAssistant()` | Custom implementation | ❌ Not planned | Use custom React patterns |
+| **Tool System** | | | |
+| `tool()` function | `Tool` interface | ✅ Complete | Go struct-based with JSON Schema |
+| JavaScript tool execution | Go method execution | ✅ Complete | Type-safe with validation |
+| Parallel tool calls | Sequential execution | 🔄 v1.1 | Parallel execution planned |
+| Dynamic tool discovery | Static registration | 🔄 v1.1 | Runtime discovery planned |
+| **Streaming** | | | |
+| `createStreamableValue()` | `StreamEvent` types | ✅ Complete | Standardized SSE events |
+| `readStreamableValue()` | SSE client parsing | ✅ Complete | Event-driven parsing |
+| Stream cancellation | Context cancellation | ✅ Complete | Go context-based |
+| **Provider Support** | | | |
+| OpenAI | `openai.Provider` | ✅ Complete | Full API compatibility |
+| Anthropic | `anthropic.Provider` | ✅ Complete | Claude API support |
+| Google | `google.Provider` | 🔄 v1.1 | Gemini support planned |
+| Cohere | `cohere.Provider` | ✅ Complete | Command models |
+| Mistral | `mistral.Provider` | 🔄 v1.1 | Planned for v1.1 |
+| AWS Bedrock | `bedrock.Provider` | ✅ Complete | Multi-model support |
+| Ollama | `ollama.Provider` | ✅ Complete | Local model support |
+| **Authentication** | | | |
+| API keys in frontend | JWT tokens | ✅ Complete | Secure browser authentication |
+| Server-side API keys | HMAC authentication | ✅ Complete | Server-to-server security |
+| **Error Handling** | | | |
+| Generic errors | Structured `APIError` | ✅ Complete | Typed error codes |
+| Retry logic | Automatic retries | ✅ Complete | Exponential backoff |
+| **Caching** | | | |
+| Client-side caching | Server-side caching | ✅ Complete | Deterministic request hashing |
+| No built-in caching | Redis/Memory backends | ✅ Complete | Pluggable storage |
+| **Observability** | | | |
+| Basic logging | Prometheus metrics | ✅ Complete | Production observability |
+| No tracing | OpenTelemetry tracing | ✅ Complete | Distributed tracing |
+| **Configuration** | | | |
+| Per-request config | Policy-driven routing | ✅ Complete | YAML-based policies |
+| Manual provider selection | Automatic fallbacks | ✅ Complete | Health-based routing |
 
 ## Current Implementation Status
 
