@@ -17,6 +17,15 @@ type MockProvider struct {
 	capabilities Capabilities
 }
 
+// NewMockProvider creates a new mock provider
+func NewMockProvider(name string, models []string, capabilities Capabilities) *MockProvider {
+	return &MockProvider{
+		name:         name,
+		models:       models,
+		capabilities: capabilities,
+	}
+}
+
 func (m *MockProvider) Chat(ctx context.Context, req types.ChatRequest) (*types.ChatResponse, error) {
 	return &types.ChatResponse{
 		ID:    "mock-response-id",

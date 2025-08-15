@@ -251,22 +251,22 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Document what's available now vs v1.1 (dynamic tools, parallel calls, vision)
     - _Requirements: 16.2, 16.4_
 
-- [ ] 13. Testing Framework and Quality Assurance
-  - [ ] 13.1 Build comprehensive conformance test suite
+- [x] 13. Testing Framework and Quality Assurance
+  - [x] 13.1 Build comprehensive conformance test suite
     - Create conformance tests covering prompts, tools, errors, streaming stability
     - Implement golden response validation with tolerance handling
     - Add burst testing, cancellation, and backpressure validation
     - Build provider drift detection with nightly regression testing
     - _Requirements: 7.1, 7.2, 17.1, 17.2_
 
-  - [ ] 13.2 Add evaluation harness with performance benchmarks
+  - [x] 13.2 Add evaluation harness with performance benchmarks
     - Create table-driven evaluation tests with golden outputs
     - Implement performance benchmarks for latency and throughput targets
     - Add memory usage profiling and leak detection
     - Build CI integration with automated test execution
     - _Requirements: 7.3, 7.4, 17.4_
 
-  - [ ] 13.3 Implement race detection and fuzz testing
+  - [x] 13.3 Implement race detection and fuzz testing
     - Add race detector integration in CI for concurrent code paths
     - Create fuzz tests for JSON parser and error mapping functions
     - Implement property-based testing for routing and caching logic

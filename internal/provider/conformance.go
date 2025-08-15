@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/example/go-ai-sdk/internal/types"
@@ -374,14 +375,10 @@ func extractContentFromMessages(messages []types.Message) string {
 
 // contains checks if a string contains a substring (case-insensitive)
 func contains(text, substr string) bool {
-	// Simple case-insensitive contains check
-	// In production, might want to use strings.ToLower or more sophisticated matching
-	return len(text) >= len(substr) &&
-		(text == substr ||
-			(len(text) > len(substr) &&
-				(text[:len(substr)] == substr ||
-					text[len(text)-len(substr):] == substr ||
-					containsSubstring(text, substr))))
+	// Convert both to lowercase for case-insensitive comparison
+	lowerText := strings.ToLower(text)
+	lowerSubstr := strings.ToLower(substr)
+	return containsSubstring(lowerText, lowerSubstr)
 }
 
 // containsSubstring is a helper for substring matching
