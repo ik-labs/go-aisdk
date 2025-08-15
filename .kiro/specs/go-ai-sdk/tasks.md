@@ -244,7 +244,7 @@ This implementation focuses on server-side AI capabilities that matter most, avo
     - Write three copy-paste examples: basic chat, tools, structured output
     - _Requirements: 16.1, 16.3_
 
-  - [ ] 12.2 Add CORS and compatibility documentation
+  - [x] 12.2 Add CORS and compatibility documentation
     - Implement CORS allowlist configuration with default disabled
     - Create compatibility guide mapping Vercel AI SDK features to Go SDK equivalents
     - Add migration examples for common Vercel AI SDK patterns

@@ -56,10 +56,12 @@ type AuthConfig struct {
 
 // CORSConfig holds CORS configuration
 type CORSConfig struct {
-	Enabled      bool     `yaml:"enabled" json:"enabled"`
-	AllowOrigins []string `yaml:"allow_origins" json:"allow_origins"`
-	AllowHeaders []string `yaml:"allow_headers" json:"allow_headers"`
-	AllowMethods []string `yaml:"allow_methods" json:"allow_methods"`
+	Enabled          bool     `yaml:"enabled" json:"enabled"`
+	AllowOrigins     []string `yaml:"allow_origins" json:"allow_origins"`
+	AllowHeaders     []string `yaml:"allow_headers" json:"allow_headers"`
+	AllowMethods     []string `yaml:"allow_methods" json:"allow_methods"`
+	AllowCredentials bool     `yaml:"allow_credentials" json:"allow_credentials"`
+	MaxAge           int      `yaml:"max_age" json:"max_age"` // Preflight cache duration in seconds
 }
 
 // DefaultConfig returns default server configuration
@@ -74,10 +76,12 @@ func DefaultConfig() *Config {
 		HeartbeatInterval: 20 * time.Second,
 		StreamConfig:      streaming.DefaultStreamManagerConfig(),
 		CORS: CORSConfig{
-			Enabled:      false, // Disabled by default for security
-			AllowOrigins: []string{},
-			AllowHeaders: []string{"Content-Type", "Authorization", "X-Request-ID", "X-Idempotency-Key", "X-Timestamp"},
-			AllowMethods: []string{"GET", "POST", "OPTIONS"},
+			Enabled:          false,      // Disabled by default for security
+			AllowOrigins:     []string{}, // Empty allowlist - must be explicitly configured
+			AllowHeaders:     []string{"Content-Type", "Authorization", "X-Request-ID", "X-Idempotency-Key", "X-Timestamp", "X-Event-Stream-Version"},
+			AllowMethods:     []string{"GET", "POST", "OPTIONS"},
+			AllowCredentials: true,  // Required for JWT authentication from browsers
+			MaxAge:           86400, // 24 hours preflight cache
 		},
 		Auth: AuthConfig{
 			HMACSecretKey: "change-this-hmac-secret-in-production",
@@ -494,28 +498,54 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte("# Metrics endpoint - implementation pending\n"))
 }
 
-// corsMiddleware adds CORS headers if enabled
+// corsMiddleware adds CORS headers if enabled with proper allowlist validation
 func (s *Server) corsMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if s.config.CORS.Enabled {
-			// Set CORS headers
+			origin := r.Header.Get("Origin")
+
+			// Validate origin against allowlist
 			if len(s.config.CORS.AllowOrigins) > 0 {
-				// In production, this should validate against the allowlist
-				origin := r.Header.Get("Origin")
+				originAllowed := false
 				for _, allowedOrigin := range s.config.CORS.AllowOrigins {
-					if origin == allowedOrigin || allowedOrigin == "*" {
+					if allowedOrigin == "*" {
+						// Wildcard allowed (not recommended for production)
+						w.Header().Set("Access-Control-Allow-Origin", "*")
+						originAllowed = true
+						break
+					} else if origin == allowedOrigin {
+						// Exact match
 						w.Header().Set("Access-Control-Allow-Origin", origin)
+						originAllowed = true
 						break
 					}
 				}
+
+				// If origin not allowed, don't set CORS headers
+				if !originAllowed && origin != "" {
+					s.logger.Warn("CORS request from disallowed origin",
+						"origin", origin,
+						"allowed_origins", s.config.CORS.AllowOrigins,
+						"request_id", middleware.GetRequestID(r.Context()))
+					// Continue without CORS headers - browser will block
+				}
 			}
 
+			// Set other CORS headers
 			if len(s.config.CORS.AllowHeaders) > 0 {
 				w.Header().Set("Access-Control-Allow-Headers", joinStrings(s.config.CORS.AllowHeaders, ", "))
 			}
 
 			if len(s.config.CORS.AllowMethods) > 0 {
 				w.Header().Set("Access-Control-Allow-Methods", joinStrings(s.config.CORS.AllowMethods, ", "))
+			}
+
+			// Set additional CORS headers for browser compatibility
+			if s.config.CORS.AllowCredentials {
+				w.Header().Set("Access-Control-Allow-Credentials", "true")
+			}
+			if s.config.CORS.MaxAge > 0 {
+				w.Header().Set("Access-Control-Max-Age", fmt.Sprintf("%d", s.config.CORS.MaxAge))
 			}
 
 			// Handle preflight requests

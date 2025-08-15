@@ -1,0 +1,151 @@
+# CORS Configuration Examples for Go AI SDK Gateway
+
+# Example 1: Development Configuration
+# Allows localhost for development with relaxed security
+development:
+  cors:
+    enabled: true
+    allow_origins:
+      - "http://localhost:3000"    # Next.js dev server
+      - "http://localhost:5173"    # Vite dev server
+      - "http://localhost:8080"    # Generic dev server
+      - "http://127.0.0.1:3000"    # Alternative localhost
+    allow_headers:
+      - "Content-Type"
+      - "Authorization"
+      - "X-Request-ID"
+      - "X-Idempotency-Key"
+      - "X-Timestamp"
+      - "X-Event-Stream-Version"
+    allow_methods:
+      - "GET"
+      - "POST"
+      - "OPTIONS"
+    allow_credentials: true
+    max_age: 3600  # 1 hour for development
+
+# Example 2: Production Configuration
+# Strict allowlist with specific domains
+production:
+  cors:
+    enabled: true
+    allow_origins:
+      - "https://your-app.com"
+      - "https://www.your-app.com"
+      - "https://app.your-domain.com"
+    allow_headers:
+      - "Content-Type"
+      - "Authorization"
+      - "X-Request-ID"
+      - "X-Event-Stream-Version"
+    allow_methods:
+      - "POST"
+      - "OPTIONS"
+    allow_credentials: true
+    max_age: 86400  # 24 hours
+
+# Example 3: Staging Configuration
+# Multiple environments with subdomain pattern
+staging:
+  cors:
+    enabled: true
+    allow_origins:
+      - "https://staging.your-app.com"
+      - "https://preview.your-app.com"
+      - "https://test.your-app.com"
+      - "https://demo.your-app.com"
+    allow_headers:
+      - "Content-Type"
+      - "Authorization"
+      - "X-Request-ID"
+      - "X-Event-Stream-Version"
+      - "X-Debug-Mode"  # Additional header for staging
+    allow_methods:
+      - "GET"
+      - "POST"
+      - "OPTIONS"
+    allow_credentials: true
+    max_age: 7200  # 2 hours
+
+# Example 4: Multi-tenant SaaS Configuration
+# Support for customer subdomains
+saas:
+  cors:
+    enabled: true
+    allow_origins:
+      - "https://*.your-saas.com"      # Note: Wildcard subdomains require special handling
+      - "https://admin.your-saas.com"
+      - "https://api.your-saas.com"
+    allow_headers:
+      - "Content-Type"
+      - "Authorization"
+      - "X-Request-ID"
+      - "X-Tenant-ID"
+      - "X-Event-Stream-Version"
+    allow_methods:
+      - "GET"
+      - "POST"
+      - "OPTIONS"
+    allow_credentials: true
+    max_age: 43200  # 12 hours
+
+# Example 5: Disabled CORS (Default)
+# Most secure - no browser access allowed
+disabled:
+  cors:
+    enabled: false
+    allow_origins: []
+    allow_headers: []
+    allow_methods: []
+    allow_credentials: false
+    max_age: 0
+
+# Example 6: Public API Configuration
+# Open access for public APIs (not recommended for AI endpoints)
+public:
+  cors:
+    enabled: true
+    allow_origins:
+      - "*"  # WARNING: Only use for truly public APIs
+    allow_headers:
+      - "Content-Type"
+      - "X-Request-ID"
+    allow_methods:
+      - "GET"
+      - "POST"
+      - "OPTIONS"
+    allow_credentials: false  # Must be false when using "*"
+    max_age: 86400
+
+# Environment Variable Override Examples
+# These can be set via environment variables to override config file values
+
+# CORS_ENABLED=true
+# CORS_ALLOW_ORIGINS=https://app1.com,https://app2.com
+# CORS_ALLOW_HEADERS=Content-Type,Authorization
+# CORS_ALLOW_METHODS=GET,POST,OPTIONS
+# CORS_ALLOW_CREDENTIALS=true
+# CORS_MAX_AGE=86400
+
+# Security Notes:
+# 1. Never use "*" for allow_origins in production with credentials
+# 2. Always specify exact origins rather than wildcards when possible
+# 3. Minimize allowed headers to only what your application needs
+# 4. Use HTTPS origins in production
+# 5. Set appropriate max_age to balance performance and security
+# 6. Monitor CORS logs for unauthorized access attempts
+# 7. Consider using Content Security Policy (CSP) headers as additional protection
+
+# Common CORS Error Solutions:
+# 
+# Error: "CORS policy: No 'Access-Control-Allow-Origin' header"
+# Solution: Add your frontend domain to allow_origins
+#
+# Error: "CORS policy: Request header field X-Custom-Header is not allowed"
+# Solution: Add the header to allow_headers
+#
+# Error: "CORS policy: Method PUT is not allowed"
+# Solution: Add the method to allow_methods
+#
+# Error: "CORS policy: Credentials flag is 'true', but the 'Access-Control-Allow-Origin' header is '*'"
+# Solution: Set specific origins instead of "*" when using credentials

@@ -61,23 +61,41 @@ cp .env.example .env
 
 ## Development Status
 
-This implements **Task 1: Project Foundation and Core Interfaces** from the specification:
+This project is actively under development with most core features complete:
 
-- ✅ Go module structure with proper package organization
-- ✅ Core Provider interface with Chat, Stream, Tools, and Cost methods  
-- ✅ Base types for Messages, Requests, Responses with proper JSON tags
-- ✅ Error model with sentinel errors and Is/As support for classification
-- ✅ Build configuration with static binary flags and embedded defaults
+- ✅ **Multi-provider support** - OpenAI, Anthropic, Cohere, AWS Bedrock, Ollama
+- ✅ **Streaming architecture** - Token-level streaming with Server-Sent Events
+- ✅ **Type-safe tools** - Go structs with automatic JSON Schema generation
+- ✅ **Structured outputs** - Schema validation with retry and fallback logic
+- ✅ **Intelligent routing** - Policy-driven provider selection with fallbacks
+- ✅ **Comprehensive observability** - Prometheus metrics and OpenTelemetry tracing
+- ✅ **Gateway service** - HTTP/SSE endpoints with authentication and CORS
+- ✅ **Caching layer** - Deterministic caching with in-flight deduplication
+- ✅ **Security controls** - HMAC + JWT authentication, PII redaction
 
-## Next Steps
+See [Feature Status](docs/FEATURE_STATUS.md) for detailed implementation status and roadmap.
 
-The next tasks in the implementation plan are:
+## Documentation
 
-1. **Streaming Architecture Implementation** - Core streaming types and SSE handling
-2. **Provider Adapter Framework** - Conformance testing and adapter base types
-3. **Type-Safe Tool System** - Tool registration and schema generation
+- **[Compatibility Guide](docs/COMPATIBILITY.md)** - Mapping from Vercel AI SDK to Go AI SDK
+- **[Migration Examples](docs/MIGRATION_EXAMPLES.md)** - Practical migration patterns
+- **[Feature Status](docs/FEATURE_STATUS.md)** - Current features and roadmap
+- **[CORS Configuration](configs/cors-examples.yaml)** - Browser integration examples
 
-See `.kiro/specs/go-ai-sdk/tasks.md` for the complete implementation plan.
+## Browser Integration
+
+The Go AI SDK supports browser clients through CORS-enabled endpoints and JWT authentication:
+
+```yaml
+# Enable CORS for browser clients
+cors:
+  enabled: true
+  allow_origins:
+    - "https://your-app.com"
+  allow_credentials: true
+```
+
+See the [Migration Examples](docs/MIGRATION_EXAMPLES.md) for complete browser integration patterns.
 
 ## Requirements Satisfied
 
