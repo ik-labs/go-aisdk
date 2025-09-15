@@ -628,8 +628,9 @@ EOF
     
     print_step "Demonstrating idempotency key support..."
     
-    # Generate a unique idempotency key
-    IDEMPOTENCY_KEY="demo-$(date +%s)-$(shuf -i 1000-9999 -n 1)"
+    # Generate a unique idempotency key (cross-platform)
+    RANDOM_NUM=$((RANDOM % 9000 + 1000))
+    IDEMPOTENCY_KEY="demo-$(date +%s)-$RANDOM_NUM"
     
     print_info "Using idempotency key: $IDEMPOTENCY_KEY"
     
@@ -817,15 +818,26 @@ demo_performance() {
     
     print_step "Demonstrating concurrent request handling..."
     
-    # Create multiple concurrent requests
+    # Create multiple concurrent requests with timeout (macOS compatible)
+    pids=()
     for i in {1..5}; do
-        curl -s -X POST \
-            -H "Content-Type: application/json" \
-            -H "Authorization: Bearer $DEMO_JWT_TOKEN" \
-            -d '{"messages":[{"role":"user","content":[{"type":"text","data":"Quick test '${i}'"}]}],"model":"openai:gpt-4o-mini","max_tokens":20}' \
-            http://localhost:$DEMO_PORT/v1/chat &
+        (
+            # Use curl's built-in timeout instead of timeout command
+            curl -s --max-time 5 -X POST \
+                -H "Content-Type: application/json" \
+                -H "Authorization: Bearer $DEMO_JWT_TOKEN" \
+                -d '{"messages":[{"role":"user","content":[{"type":"text","data":"Quick test '${i}'"}]}],"model":"openai:gpt-4o-mini","max_tokens":20}' \
+                http://localhost:$DEMO_PORT/v1/chat > /dev/null 2>&1
+        ) &
+        pids+=($!)
     done
-    wait
+    
+    # Wait for all requests with timeout
+    for pid in "${pids[@]}"; do
+        wait "$pid" 2>/dev/null || true
+    done
+    
+    sleep 1  # Brief pause to let logs settle
     
     print_step "Checking resource usage..."
     curl -s http://localhost:$DEMO_PORT/metrics | grep -E "gateway_active_streams|gateway_queue_depth"
@@ -923,9 +935,12 @@ main() {
     demo_performance
     demo_summary
     
-    print_info "🎉 Demo complete! Gateway will continue running for interactive testing..."
+    print_info "🎉 Demo complete! Cleaning up and shutting down..."
     echo
-    print_info "🔗 Available endpoints:"
+    print_info "🔗 For interactive testing, restart the gateway manually:"
+    echo -e "   ${CYAN}./bin/gateway${NC}"
+    echo
+    print_info "🔗 Available endpoints when running:"
     echo -e "   ${CYAN}Health:${NC}     http://localhost:$DEMO_PORT/live"
     echo -e "   ${CYAN}Ready:${NC}      http://localhost:$DEMO_PORT/ready"
     echo -e "   ${CYAN}Metrics:${NC}    http://localhost:$DEMO_PORT/metrics"
@@ -938,10 +953,9 @@ main() {
     echo -e "   ${YELLOW}     -H 'Authorization: Bearer \$DEMO_JWT_TOKEN' \\${NC}"
     echo -e "   ${YELLOW}     -d '{\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"data\":\"Hello!\"}]}]}'${NC}"
     echo
-    print_info "Press Ctrl+C to stop the gateway and exit"
     
-    # Keep gateway running for interactive testing
-    wait $GATEWAY_PID 2>/dev/null || true
+    # Auto-cleanup after demo
+    cleanup_demo
 }
 
 # Run the demo
