@@ -387,9 +387,12 @@ func (v *ConfigValidator) validateObservabilityConfig() {
 
 // Provider key validation functions
 func validateOpenAIKey(key string) bool {
-	// OpenAI keys start with "sk-" and are followed by 48+ characters
-	matched, _ := regexp.MatchString(`^sk-[A-Za-z0-9]{48,}$`, key)
-	return matched
+	// OpenAI keys can be:
+	// 1. Legacy format: sk-[A-Za-z0-9]{48+}
+	// 2. Project format: sk-proj-[A-Za-z0-9]{20+}
+	legacyFormat, _ := regexp.MatchString(`^sk-[A-Za-z0-9]{48,}$`, key)
+	projectFormat, _ := regexp.MatchString(`^sk-proj-[A-Za-z0-9\-_]{20,}$`, key)
+	return legacyFormat || projectFormat
 }
 
 func validateAnthropicKey(key string) bool {

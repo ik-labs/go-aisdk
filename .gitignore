@@ -1,1 +1,17 @@
 ai/
+.env
+
+# Binaries
+bin/
+generate-demo-jwt
+
+# Temporary files
+/tmp/
+*.tmp
+/logs/
+/vaults/
+
+# Demo temporary files
+/tmp/demo-*.json
+/tmp/demo-*.sh
+/tmp/response*.json
