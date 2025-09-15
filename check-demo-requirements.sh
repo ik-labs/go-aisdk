@@ -110,6 +110,13 @@ main() {
         all_good=false
     fi
     
+    if [ -f "generate-hmac-auth.go" ]; then
+        print_success "HMAC generator source found"
+    else
+        print_error "HMAC generator source not found"
+        all_good=false
+    fi
+    
     if [ -f "demo-script.sh" ]; then
         print_success "Demo script found"
         if [ -x "demo-script.sh" ]; then
