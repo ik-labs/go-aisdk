@@ -17,7 +17,7 @@ routing:
     balanced:
       models:
         - "openai:gpt-4o-mini"
-        - "anthropic:claude-3-haiku"
+        - "anthropic:claude-3-haiku-20240307"
       budget_usd: 10.0
       max_latency_ms: 1500
       fallback_on:
@@ -33,7 +33,7 @@ routing:
     cost_optimized:
       models:
         - "openai:gpt-4o-mini"
-        - "anthropic:claude-3-haiku"
+        - "anthropic:claude-3-haiku-20240307"
       budget_usd: 1.0
       max_latency_ms: 3000
       fallback_on:
@@ -98,12 +98,16 @@ observability:
     redact_pii: true
     log_prompts: false  # Only log hash + metadata by default
 
+# Authentication
+auth:
+  enabled: true
+  hmac_secret_key: "this-is-a-very-secure-hmac-secret-key-with-32-plus-characters"
+  jwt_secret_key: "this-is-a-very-secure-jwt-secret-key-with-32-plus-characters"
+  hmac_clock_skew_tolerance: 120s  # ±2 minutes
+  jwt_expiration: 600s  # 10 minutes
+
 # Security
 security:
-  hmac:
-    clock_skew_tolerance: 120s  # ±2 minutes
-  jwt:
-    expiration: 600s  # 10 minutes
   cors:
     enabled: false
     allowed_origins: []

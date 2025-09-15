@@ -136,8 +136,11 @@ type OpenAIErrorDetail struct {
 
 // convertRequest converts a standard ChatRequest to OpenAI format
 func (a *Adapter) convertRequest(req types.ChatRequest, stream bool) (*OpenAIChatRequest, error) {
+	// Strip provider prefix from model name (e.g., "openai:gpt-4o-mini" -> "gpt-4o-mini")
+	model := a.stripProviderPrefix(req.Model)
+
 	openaiReq := &OpenAIChatRequest{
-		Model:       req.Model,
+		Model:       model,
 		MaxTokens:   req.MaxTokens,
 		Temperature: req.Temperature,
 		TopP:        req.TopP,

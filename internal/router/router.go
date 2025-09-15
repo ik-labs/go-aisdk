@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand"
+	"strings"
 	"sync"
 	"time"
 
@@ -203,9 +204,17 @@ func (r *Router) isPolicyApplicable(req types.ChatRequest, policy *Policy) bool 
 
 // isModelAvailable checks if a model is available from any provider
 func (r *Router) isModelAvailable(modelName string, req types.ChatRequest) bool {
-	for _, p := range r.providers {
+	// Parse provider:model format (e.g., "openai:gpt-4o-mini")
+	providerName, actualModel := r.parseModelName(modelName)
+
+	for providerKey, p := range r.providers {
+		// If a specific provider is requested, only check that provider
+		if providerName != "" && providerKey != providerName {
+			continue
+		}
+
 		for _, model := range p.Models() {
-			if model == modelName {
+			if model == actualModel {
 				// Check if provider capabilities match request requirements
 				caps := p.Capabilities()
 				if r.capabilitiesMatch(req, caps) {
@@ -215,6 +224,15 @@ func (r *Router) isModelAvailable(modelName string, req types.ChatRequest) bool 
 		}
 	}
 	return false
+}
+
+// parseModelName parses "provider:model" format, returns ("", model) if no provider specified
+func (r *Router) parseModelName(modelName string) (provider, model string) {
+	parts := strings.SplitN(modelName, ":", 2)
+	if len(parts) == 2 {
+		return parts[0], parts[1]
+	}
+	return "", modelName
 }
 
 // capabilitiesMatch checks if provider capabilities satisfy request requirements
@@ -290,8 +308,16 @@ func (r *Router) evaluatePolicy(_ context.Context, req types.ChatRequest, policy
 
 // providerSupportsModel checks if a provider supports a specific model
 func (r *Router) providerSupportsModel(p provider.Provider, modelName string) bool {
+	// Parse provider:model format
+	requestedProvider, actualModel := r.parseModelName(modelName)
+
+	// If a specific provider is requested, check if this is the right provider
+	if requestedProvider != "" && p.Name() != requestedProvider {
+		return false
+	}
+
 	for _, model := range p.Models() {
-		if model == modelName {
+		if model == actualModel {
 			return true
 		}
 	}

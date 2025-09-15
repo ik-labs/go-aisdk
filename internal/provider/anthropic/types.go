@@ -116,8 +116,11 @@ type AnthropicErrorDetail struct {
 
 // convertRequest converts a standard ChatRequest to Anthropic format
 func (a *Adapter) convertRequest(req types.ChatRequest, stream bool) (*AnthropicRequest, error) {
+	// Strip provider prefix from model name (e.g., "anthropic:claude-3-haiku" -> "claude-3-haiku")
+	model := a.stripProviderPrefix(req.Model)
+
 	anthropicReq := &AnthropicRequest{
-		Model:       req.Model,
+		Model:       model,
 		MaxTokens:   req.MaxTokens,
 		Temperature: req.Temperature,
 		TopP:        req.TopP,

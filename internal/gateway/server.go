@@ -15,6 +15,8 @@ import (
 	"github.com/example/go-ai-sdk/internal/logging"
 	"github.com/example/go-ai-sdk/internal/middleware"
 	"github.com/example/go-ai-sdk/internal/provider"
+	"github.com/example/go-ai-sdk/internal/provider/anthropic"
+	"github.com/example/go-ai-sdk/internal/provider/openai"
 	"github.com/example/go-ai-sdk/internal/router"
 	"github.com/example/go-ai-sdk/internal/streaming"
 	"github.com/example/go-ai-sdk/internal/types"
@@ -88,6 +90,12 @@ func NewServer(config *Config, slogger *slog.Logger) *Server {
 		config:          config,
 		configLoaded:    true, // Will be false until actual config loading is implemented
 		shutdownTimeout: config.ShutdownTimeout,
+	}
+
+	// Initialize router with providers and policies
+	if err := server.initializeRouter(); err != nil {
+		slogger.Error("Failed to initialize router", "error", err)
+		// Continue without router - will result in policy violations but server will still work
 	}
 
 	// Create HTTP server
@@ -707,4 +715,184 @@ func (s *slogAdapter) Error(msg string, fields ...interface{}) {
 
 func (s *slogAdapter) Warn(msg string, fields ...interface{}) {
 	s.logger.Warn(msg, fields...)
+}
+
+// initializeRouter initializes the router with providers and policies from configuration
+func (s *Server) initializeRouter() error {
+	// Initialize providers from configuration
+	if err := s.initializeProviders(); err != nil {
+		return fmt.Errorf("failed to initialize providers: %w", err)
+	}
+
+	// Initialize routing policies from configuration
+	if err := s.initializePolicies(); err != nil {
+		return fmt.Errorf("failed to initialize policies: %w", err)
+	}
+
+	return nil
+}
+
+// initializeProviders initializes and registers providers based on configuration
+func (s *Server) initializeProviders() error {
+	// Initialize OpenAI provider if configured
+	if openaiKey := os.Getenv("OPENAI_API_KEY"); openaiKey != "" {
+		openaiConfig := openai.Config{
+			APIKey:  openaiKey,
+			BaseURL: openai.DefaultBaseURL,
+		}
+
+		openaiProvider := openai.NewAdapter(openaiConfig)
+		s.router.AddProvider("openai", openaiProvider)
+		s.slogger.Info("Initialized OpenAI provider", "models", openaiProvider.Models())
+	} else {
+		s.slogger.Warn("OpenAI API key not found, skipping OpenAI provider")
+	}
+
+	// Initialize Anthropic provider if configured
+	if anthropicKey := os.Getenv("ANTHROPIC_API_KEY"); anthropicKey != "" {
+		anthropicConfig := anthropic.Config{
+			APIKey:  anthropicKey,
+			BaseURL: anthropic.DefaultBaseURL,
+		}
+
+		anthropicProvider := anthropic.NewAdapter(anthropicConfig)
+		s.router.AddProvider("anthropic", anthropicProvider)
+		s.slogger.Info("Initialized Anthropic provider", "models", anthropicProvider.Models())
+	} else {
+		s.slogger.Warn("Anthropic API key not found, skipping Anthropic provider")
+	}
+
+	return nil
+}
+
+// initializePolicies initializes routing policies from configuration
+func (s *Server) initializePolicies() error {
+	// Add policies from configuration
+	if s.config.Routing.Policies != nil {
+		for policyName, policyData := range s.config.Routing.Policies {
+			policy, err := s.convertConfigPolicy(policyName, policyData)
+			if err != nil {
+				s.slogger.Warn("Failed to convert policy", "policy", policyName, "error", err)
+				continue
+			}
+
+			s.router.AddPolicy(policy)
+			s.slogger.Info("Added routing policy", "policy", policyName, "models", policy.Models)
+		}
+	}
+
+	// Add default policies if none were configured
+	if len(s.config.Routing.Policies) == 0 {
+		s.addDefaultPolicies()
+	}
+
+	return nil
+}
+
+// convertConfigPolicy converts configuration policy data to router.Policy
+func (s *Server) convertConfigPolicy(name string, data interface{}) (*router.Policy, error) {
+	// Convert the interface{} to a map for easier access
+	policyMap, ok := data.(map[string]interface{})
+	if !ok {
+		return nil, fmt.Errorf("invalid policy format for %s", name)
+	}
+
+	policy := &router.Policy{
+		Name: name,
+	}
+
+	// Extract models
+	if modelsData, exists := policyMap["models"]; exists {
+		if modelsList, ok := modelsData.([]interface{}); ok {
+			for _, model := range modelsList {
+				if modelStr, ok := model.(string); ok {
+					policy.Models = append(policy.Models, modelStr)
+				}
+			}
+		}
+	}
+
+	// Extract budget
+	if budgetData, exists := policyMap["budget_usd"]; exists {
+		if budget, ok := budgetData.(float64); ok {
+			policy.BudgetUSD = budget
+		}
+	}
+
+	// Extract max latency
+	if latencyData, exists := policyMap["max_latency_ms"]; exists {
+		if latency, ok := latencyData.(float64); ok {
+			policy.MaxLatencyMS = int(latency)
+		}
+	}
+
+	// Extract fallback conditions
+	if fallbackData, exists := policyMap["fallback_on"]; exists {
+		if fallbackList, ok := fallbackData.([]interface{}); ok {
+			for _, fallback := range fallbackList {
+				if fallbackStr, ok := fallback.(string); ok {
+					policy.FallbackOn = append(policy.FallbackOn, router.ErrorType(fallbackStr))
+				}
+			}
+		}
+	}
+
+	// Extract retry configuration
+	if retryData, exists := policyMap["retry"]; exists {
+		if retryMap, ok := retryData.(map[string]interface{}); ok {
+			policy.RetryBudget = router.RetryConfig{
+				MaxAttempts: 3,
+				BaseDelay:   time.Second,
+				MaxDelay:    10 * time.Second,
+				Backoff:     router.BackoffExponential,
+			}
+
+			if maxAttempts, exists := retryMap["max_attempts"]; exists {
+				if attempts, ok := maxAttempts.(float64); ok {
+					policy.RetryBudget.MaxAttempts = int(attempts)
+				}
+			}
+		}
+	}
+
+	return policy, nil
+}
+
+// addDefaultPolicies adds default routing policies if none are configured
+func (s *Server) addDefaultPolicies() {
+	// Balanced policy
+	balancedPolicy := &router.Policy{
+		Name:         "balanced",
+		Models:       []string{"openai:gpt-4o-mini", "anthropic:claude-3-haiku"},
+		BudgetUSD:    10.0,
+		MaxLatencyMS: 1500,
+		FallbackOn:   []router.ErrorType{router.ErrorTypeRateLimit, router.ErrorTypeUnavailable, router.ErrorTypeTimeout},
+		RetryBudget: router.RetryConfig{
+			MaxAttempts: 3,
+			BaseDelay:   time.Second,
+			MaxDelay:    10 * time.Second,
+			Backoff:     router.BackoffExponential,
+		},
+		Priority: 1,
+	}
+
+	// Cost optimized policy
+	costPolicy := &router.Policy{
+		Name:         "cost_optimized",
+		Models:       []string{"openai:gpt-4o-mini", "anthropic:claude-3-haiku"},
+		BudgetUSD:    1.0,
+		MaxLatencyMS: 3000,
+		FallbackOn:   []router.ErrorType{router.ErrorTypeRateLimit, router.ErrorTypeUnavailable, router.ErrorTypeTimeout, router.ErrorTypeBudget},
+		RetryBudget: router.RetryConfig{
+			MaxAttempts: 2,
+			BaseDelay:   2 * time.Second,
+			MaxDelay:    8 * time.Second,
+			Backoff:     router.BackoffExponential,
+		},
+		Priority: 2,
+	}
+
+	s.router.AddPolicy(balancedPolicy)
+	s.router.AddPolicy(costPolicy)
+	s.slogger.Info("Added default routing policies", "policies", []string{"balanced", "cost_optimized"})
 }

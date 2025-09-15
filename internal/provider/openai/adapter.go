@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/example/go-ai-sdk/internal/provider"
@@ -321,6 +322,15 @@ func (w *providerStreamWrapper) Err() error {
 // setError sets an error on the wrapper
 func (w *providerStreamWrapper) setError(err error) {
 	w.err = err
+}
+
+// stripProviderPrefix removes the provider prefix from model names
+func (a *Adapter) stripProviderPrefix(modelName string) string {
+	// Handle "openai:model" format
+	if parts := strings.SplitN(modelName, ":", 2); len(parts) == 2 {
+		return parts[1]
+	}
+	return modelName
 }
 
 // RegisterWithRegistry registers the OpenAI adapter with a provider registry

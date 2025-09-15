@@ -1,0 +1,25 @@
+2025/09/15 12:58:38 Starting go-ai-sdk gateway version dev
+2025/09/15 12:58:38 Config file: configs/defaults.yaml
+2025/09/15 12:58:38 Port: 8080
+{"time":"2025-09-15T12:58:38.787208+05:30","level":"INFO","msg":"Starting go-ai-sdk gateway","version":"dev","commit":"unknown","build_time":"unknown","config_embedded":true}
+{"time":"2025-09-15T12:58:38.787231+05:30","level":"INFO","msg":"Loading configuration from file","file":"configs/defaults.yaml"}
+{"time":"2025-09-15T12:58:38.787966+05:30","level":"INFO","msg":"Added provider","provider":"openai","models":["gpt-4o","gpt-4o-mini","gpt-4-turbo","gpt-4","gpt-3.5-turbo"],"capabilities":{"tools":true,"json_mode":true,"vision":true,"parallel_tool_calls":true,"max_tokens":128000,"stream_granularity":"token"}}
+{"time":"2025-09-15T12:58:38.78808+05:30","level":"INFO","msg":"Initialized OpenAI provider","models":["gpt-4o","gpt-4o-mini","gpt-4-turbo","gpt-4","gpt-3.5-turbo"]}
+{"time":"2025-09-15T12:58:38.788098+05:30","level":"INFO","msg":"Added provider","provider":"anthropic","models":["claude-3-5-sonnet-20241022","claude-3-5-haiku-20241022","claude-3-opus-20240229","claude-3-sonnet-20240229","claude-3-haiku-20240307"],"capabilities":{"tools":true,"json_mode":false,"vision":true,"parallel_tool_calls":false,"max_tokens":200000,"stream_granularity":"token"}}
+{"time":"2025-09-15T12:58:38.788103+05:30","level":"INFO","msg":"Initialized Anthropic provider","models":["claude-3-5-sonnet-20241022","claude-3-5-haiku-20241022","claude-3-opus-20240229","claude-3-sonnet-20240229","claude-3-haiku-20240307"]}
+{"time":"2025-09-15T12:58:38.788108+05:30","level":"INFO","msg":"Added routing policy","policy":"balanced","models":["openai:gpt-4o-mini","anthropic:claude-3-haiku-20240307"],"budget":10,"max_latency":0}
+{"time":"2025-09-15T12:58:38.788114+05:30","level":"INFO","msg":"Added routing policy","policy":"balanced","models":["openai:gpt-4o-mini","anthropic:claude-3-haiku-20240307"]}
+{"time":"2025-09-15T12:58:38.788117+05:30","level":"INFO","msg":"Added routing policy","policy":"cost_optimized","models":["openai:gpt-4o-mini","anthropic:claude-3-haiku-20240307"],"budget":1,"max_latency":0}
+{"time":"2025-09-15T12:58:38.788121+05:30","level":"INFO","msg":"Added routing policy","policy":"cost_optimized","models":["openai:gpt-4o-mini","anthropic:claude-3-haiku-20240307"]}
+{"time":"2025-09-15T12:58:38.788213+05:30","level":"INFO","msg":"Gateway server configured","port":"8080","auth_enabled":true,"cors_enabled":false,"cache_enabled":true,"metrics_enabled":true,"tracing_enabled":false}
+{"time":"2025-09-15T12:58:38.788393+05:30","level":"INFO","msg":"Starting gateway server","port":"8080","read_timeout":30000000000,"write_timeout":30000000000,"idle_timeout":120000000000,"auth_enabled":true,"cors_enabled":false}
+{"time":"2025-09-15T12:58:40.68635+05:30","level":"INFO","msg":"HTTP request started","request_id":"req_9960babb72e2dc25","method":"POST","path":"/v1/chat","query":"","user_agent":"curl/8.7.1","remote_addr":"[","content_length":117}
+{"time":"2025-09-15T12:58:40.686482+05:30","level":"INFO","msg":"Request authenticated","tenant_id":"default","auth_type":"jwt","request_id":"","ip":"[::1]"}
+{"time":"2025-09-15T12:58:40.686564+05:30","level":"INFO","msg":"Processing request","request_id":"req_9960babb72e2dc25","tenant_id":"default","model":"openai:gpt-4o-mini","messages":1,"tools":0,"stream":false,"json_mode":false,"max_tokens":5,"temperature":0,"prompt_hash":"185f8db32271fe25"}
+{"time":"2025-09-15T12:58:40.686579+05:30","level":"WARN","msg":"Policy evaluation failed","policy":"balanced","error":"no suitable provider found for policy balanced","request_id":"req_9960babb72e2dc25"}
+{"time":"2025-09-15T12:58:40.686611+05:30","level":"WARN","msg":"Policy evaluation failed","policy":"cost_optimized","error":"no suitable provider found for policy cost_optimized","request_id":"req_9960babb72e2dc25"}
+{"time":"2025-09-15T12:58:40.686638+05:30","level":"ERROR","msg":"Request failed","request_id":"req_9960babb72e2dc25","error":"provider_unavailable: No suitable provider found","stage":"routing","error_code":"provider_unavailable","temporary":false}
+{"time":"2025-09-15T12:58:40.686674+05:30","level":"INFO","msg":"HTTP request completed","request_id":"req_9960babb72e2dc25","method":"POST","path":"/v1/chat","status_code":503,"duration_ms":0,"response_size":115}
+{"time":"2025-09-15T12:58:55.598787+05:30","level":"INFO","msg":"Received shutdown signal","signal":15}
+{"time":"2025-09-15T12:58:55.599438+05:30","level":"INFO","msg":"Shutting down gateway server","timeout":30000000000}
+{"time":"2025-09-15T12:58:55.599538+05:30","level":"INFO","msg":"Gateway server shutdown complete"}
