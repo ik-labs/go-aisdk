@@ -1,0 +1,50 @@
+# Routing policies for Go AI SDK Gateway
+default_policy: "balanced"
+
+policies:
+  balanced:
+    models:
+      - "openai:gpt-4o-mini"
+      - "anthropic:claude-3-haiku"
+    budget_usd: 10.0
+    max_latency_ms: 1500
+    fallback_on:
+      - "rate_limited"
+      - "provider_unavailable"
+      - "timeout"
+    retry:
+      max_attempts: 3
+      base_delay: 1s
+      max_delay: 10s
+      jitter_percent: 0.1
+  
+  cost_optimized:
+    models:
+      - "openai:gpt-4o-mini"
+      - "anthropic:claude-3-haiku"
+    budget_usd: 1.0
+    max_latency_ms: 3000
+    fallback_on:
+      - "rate_limited"
+      - "provider_unavailable"
+      - "timeout"
+      - "budget_exceeded"
+    retry:
+      max_attempts: 2
+      base_delay: 2s
+      max_delay: 8s
+      jitter_percent: 0.2
+
+  fast:
+    models:
+      - "openai:gpt-4o-mini"
+    budget_usd: 5.0
+    max_latency_ms: 800
+    fallback_on:
+      - "rate_limited"
+      - "timeout"
+    retry:
+      max_attempts: 2
+      base_delay: 500ms
+      max_delay: 2s
+      jitter_percent: 0.1

@@ -1,0 +1,51 @@
+# Provider configurations for Go AI SDK Gateway
+providers:
+  openai:
+    enabled: true
+    api_key: "${OPENAI_API_KEY}"
+    base_url: "https://api.openai.com/v1"
+    models:
+      - "gpt-4o-mini"
+      - "gpt-4o"
+      - "gpt-3.5-turbo"
+    timeout: 30s
+    max_retries: 3
+    
+  anthropic:
+    enabled: true
+    api_key: "${ANTHROPIC_API_KEY}"
+    base_url: "https://api.anthropic.com"
+    models:
+      - "claude-3-haiku"
+      - "claude-3-sonnet"
+      - "claude-3-opus"
+    timeout: 30s
+    max_retries: 3
+    
+  cohere:
+    enabled: false
+    api_key: "${COHERE_API_KEY}"
+    base_url: "https://api.cohere.ai/v1"
+    models:
+      - "command-r"
+      - "command-r-plus"
+    timeout: 30s
+    max_retries: 3
+    
+  bedrock:
+    enabled: false
+    region: "us-east-1"
+    models:
+      - "anthropic.claude-3-haiku-20240307-v1:0"
+      - "anthropic.claude-3-sonnet-20240229-v1:0"
+    timeout: 30s
+    max_retries: 3
+    
+  ollama:
+    enabled: false
+    base_url: "http://localhost:11434"
+    models:
+      - "llama2"
+      - "codellama"
+    timeout: 60s
+    max_retries: 2

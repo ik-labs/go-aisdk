@@ -10,6 +10,9 @@ server:
 # Default routing policies
 routing:
   default_policy: "balanced"
+  policies_file: "configs/routing.yaml"
+  pricing_file: "configs/pricing.json"
+  hot_reload: true
   policies:
     balanced:
       models:
@@ -43,6 +46,30 @@ routing:
         base_delay: 2s
         max_delay: 8s
         jitter_percent: 0.2
+
+# Provider configurations
+providers:
+  openai:
+    enabled: true
+    api_key: "${OPENAI_API_KEY}"
+    base_url: "https://api.openai.com/v1"
+    models:
+      - "gpt-4o-mini"
+      - "gpt-4o"
+      - "gpt-3.5-turbo"
+    timeout: 30s
+    max_retries: 3
+    
+  anthropic:
+    enabled: true
+    api_key: "${ANTHROPIC_API_KEY}"
+    base_url: "https://api.anthropic.com"
+    models:
+      - "claude-3-haiku"
+      - "claude-3-sonnet"
+      - "claude-3-opus"
+    timeout: 30s
+    max_retries: 3
 
 # Rate limiting defaults
 rate_limiting:
